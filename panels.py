@@ -48,6 +48,7 @@ from panels_pricing import build_pricing
 from panels_system_pricing import build_system_pricing
 from panels_voice import build_voice
 from panels_plans import build_plans
+from panels_proof_policy import build_proof_policy
 
 log = logging.getLogger("admin")
 
@@ -67,6 +68,7 @@ _SECTIONS = [
     {"id": "email",      "label": "Email",       "icon": "Mail"},
     {"id": "system",     "label": "System",      "icon": "Settings"},
     {"id": "llm",        "label": "LLM Config",  "icon": "Brain"},
+    {"id": "proof",      "label": "Checks & Safety", "icon": "ShieldCheck"},
     {"id": "pricing",        "label": "LLM Pricing",    "icon": "Tag"},
     {"id": "system_pricing", "label": "System Pricing", "icon": "Coins"},
     {"id": "plans",          "label": "Plans",          "icon": "Layers"},
@@ -151,6 +153,7 @@ _BUILDERS = {
     "email":             build_email,
     "system":            build_system,
     "llm":               build_llm,
+    "proof":             build_proof_policy,
     "pricing":           build_pricing,
     "system_pricing":    build_system_pricing,
     "plans":             build_plans,

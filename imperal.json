@@ -1,8 +1,8 @@
 {
   "manifest_schema_version": 3,
-  "sdk_version": "6.14.0",
+  "sdk_version": "6.18.1",
   "app_id": "admin",
-  "version": "5.28.1",
+  "version": "5.29.0",
   "name": "Admin",
   "description": "Administrative control plane — manage users, roles, RBAC scopes, billing limits, payment plans, extension installs, LLM model configuration, and tenant-wide settings.",
   "icon": "icon.svg",
@@ -25611,6 +25611,188 @@
         "x-sdl": "entity"
       },
       "event": "extension_configured",
+      "background": false,
+      "long_running": false,
+      "scopes": [],
+      "owner_chat_tool": "tool_admin_chat"
+    },
+    {
+      "name": "save_proof_policy",
+      "description": "Set the platform's lowest answer check level and the settings of the call check, the agent context timing, the agent inbox and the clients.",
+      "action_type": "write",
+      "chain_callable": true,
+      "effects": [
+        "update:proof_policy"
+      ],
+      "id_projection": "",
+      "params_schema": {
+        "description": "Set the platform's check level and settings. A field left blank keeps its value.",
+        "properties": {
+          "mode": {
+            "default": "",
+            "description": "The lowest answer check level: fast, normal or strict",
+            "title": "Mode",
+            "type": "string"
+          },
+          "gate__confirm_level": {
+            "default": "",
+            "description": "A call at this level or above needs the person's code",
+            "title": "Gate  Confirm Level",
+            "type": "string"
+          },
+          "gate__confirm_ttl_s": {
+            "default": "",
+            "description": "How long a confirmation code stays valid, seconds",
+            "title": "Gate  Confirm Ttl S",
+            "type": "string"
+          },
+          "frame__full_wait_s": {
+            "default": "",
+            "description": "How long a full-context request waits, seconds",
+            "title": "Frame  Full Wait S",
+            "type": "string"
+          },
+          "frame__step_frame_wait_s": {
+            "default": "",
+            "description": "How long an answer check waits for its step, seconds",
+            "title": "Frame  Step Frame Wait S",
+            "type": "string"
+          },
+          "frame__repo_pin_ttl_s": {
+            "default": "",
+            "description": "How long a session's repository is remembered, seconds",
+            "title": "Frame  Repo Pin Ttl S",
+            "type": "string"
+          },
+          "frame__p0_chars": {
+            "default": "",
+            "description": "Size of the instant context, characters",
+            "title": "Frame  P0 Chars",
+            "type": "string"
+          },
+          "frame__judge_timeout_s": {
+            "default": "",
+            "description": "How long the after-delivery check may run, seconds",
+            "title": "Frame  Judge Timeout S",
+            "type": "string"
+          },
+          "inbox__ack_by_s": {
+            "default": "",
+            "description": "A message not acknowledged by then is delivered again, seconds",
+            "title": "Inbox  Ack By S",
+            "type": "string"
+          },
+          "inbox__max_tries": {
+            "default": "",
+            "description": "Deliveries before a message goes to the dead-letter list",
+            "title": "Inbox  Max Tries",
+            "type": "string"
+          },
+          "inbox__dead_ttl_s": {
+            "default": "",
+            "description": "How long the dead-letter list is kept, seconds",
+            "title": "Inbox  Dead Ttl S",
+            "type": "string"
+          },
+          "inbox__inflight_ttl_s": {
+            "default": "",
+            "description": "How long a message in delivery is kept, seconds",
+            "title": "Inbox  Inflight Ttl S",
+            "type": "string"
+          },
+          "inbox__lease_default_s": {
+            "default": "",
+            "description": "A reader's lease when it names none, seconds",
+            "title": "Inbox  Lease Default S",
+            "type": "string"
+          },
+          "inbox__lease_max_s": {
+            "default": "",
+            "description": "The longest lease a reader may take, seconds",
+            "title": "Inbox  Lease Max S",
+            "type": "string"
+          },
+          "client__gate_args_chars": {
+            "default": "",
+            "description": "A call larger than this asks the person, characters",
+            "title": "Client  Gate Args Chars",
+            "type": "string"
+          },
+          "client__gate_timeout_s": {
+            "default": "",
+            "description": "How long a client waits for the call check, seconds",
+            "title": "Client  Gate Timeout S",
+            "type": "string"
+          },
+          "client__hook_frame_chars": {
+            "default": "",
+            "description": "Context a client hook may hand over, characters",
+            "title": "Client  Hook Frame Chars",
+            "type": "string"
+          },
+          "client__told_max": {
+            "default": "",
+            "description": "Notices a client reports per turn",
+            "title": "Client  Told Max",
+            "type": "string"
+          },
+          "client__told_chars": {
+            "default": "",
+            "description": "Length of one reported notice, characters",
+            "title": "Client  Told Chars",
+            "type": "string"
+          },
+          "client__late_shown": {
+            "default": "",
+            "description": "Late corrections shown at once",
+            "title": "Client  Late Shown",
+            "type": "string"
+          },
+          "client__inbox_every_s": {
+            "default": "",
+            "description": "How often an idle client checks its inbox, seconds",
+            "title": "Client  Inbox Every S",
+            "type": "string"
+          },
+          "client__no_gate_ttl_s": {
+            "default": "",
+            "description": "How long a client remembers a server without the check, seconds",
+            "title": "Client  No Gate Ttl S",
+            "type": "string"
+          },
+          "client__final_deadline_margin_s": {
+            "default": "",
+            "description": "Margin before a client's answer deadline, seconds",
+            "title": "Client  Final Deadline Margin S",
+            "type": "string"
+          },
+          "client__config_ttl_s": {
+            "default": "",
+            "description": "How long a client keeps these settings, seconds",
+            "title": "Client  Config Ttl S",
+            "type": "string"
+          }
+        },
+        "title": "SaveProofPolicyParams",
+        "type": "object"
+      },
+      "return_schema": {
+        "properties": {
+          "mode": {
+            "default": "",
+            "title": "Mode",
+            "type": "string"
+          },
+          "saved": {
+            "additionalProperties": true,
+            "title": "Saved",
+            "type": "object"
+          }
+        },
+        "title": "ProofPolicyReceipt",
+        "type": "object"
+      },
+      "event": "",
       "background": false,
       "long_running": false,
       "scopes": [],
