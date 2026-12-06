@@ -41,4 +41,28 @@ def test_the_save_sends_only_filled_fields_as_numbers():
     body = hp.body_of(hp.SaveProofPolicyParams(mode="strict", gate__confirm_level="3", frame__full_wait_s="12.5",
                                                client__told_max=""))
     assert body == {"mode": "strict", "gate": {"confirm_level": 3}, "frame": {"full_wait_s": 12.5}}
-    assert set(hp.SETTING_PARAMS) == {k for k in hp.SaveProofPolicyParams.model_fields if "__" in k}
+    assert not hasattr(hp, "SETTING_PARAMS")          # no list of settings in the extension: the gateway's own
+
+
+def test_a_setting_the_extension_never_heard_of_is_sent_as_the_gateway_named_it():
+    body = hp.body_of(hp.SaveProofPolicyParams(switches__a="new", other__wait_s="45", frame__new_wait_s="8",
+                                               junk="x", switches__="y"))
+    assert body == {"switches": {"a": "new"}, "other": {"wait_s": 45}, "frame": {"new_wait_s": 8}}
+
+
+SWITCHES = {"mode": "normal", "fields": [
+    {"part": "switches", "part_title": "Switches", "key": "a", "kind": "switch",
+     "label": "Feature A", "unit": "", "options": ["old", "new"], "default": "old", "value": "old",
+     "effective": "old", "read_only": False, "note": "can be switched back"},
+    {"part": "switches", "part_title": "Switches", "key": "b", "kind": "switch",
+     "label": "Feature B", "unit": "", "options": ["old", "new"], "default": "new", "value": "new",
+     "effective": "new", "read_only": True, "note": "cannot be switched back"}]}
+
+
+@pytest.mark.asyncio
+async def test_a_switch_is_a_choice_and_a_read_only_one_only_says_its_value():
+    with patch.object(pp, "_gw_request", AsyncMock(return_value=SWITCHES)):
+        node = (await pp.build_proof_policy(object())).to_dict()
+    out = json.dumps(node, default=str)
+    assert "switches__a" in out and '"new"' in out and "None - None" not in out
+    assert "switches__b" not in out and "Feature B: new - cannot be switched back" in out

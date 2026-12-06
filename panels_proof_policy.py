@@ -33,17 +33,32 @@ def param_of(field: dict) -> str:
     return f"{field['part']}__{field['key']}"
 
 
+def _field_nodes(f: dict) -> list:
+    """One setting as the gateway describes it: a switch is a choice of its options (read-only: its note only), a
+    number is a field with its unit and bounds. Nothing about a setting is written here."""
+    if f.get("kind") == "switch":
+        value, effective = str(f.get("value", "")), str(f.get("effective", f.get("value", "")))
+        head = f"{f.get('label')}: {value}" + (f" (in effect: {effective})" if effective != value else "")
+        if f.get("read_only"):
+            return [ui.Text(f"{head} - {f.get('note')}", variant="caption")]
+        return [ui.Text(f"{head}; default {f.get('default')} - {f.get('note')}", variant="caption"),
+                ui.Select(options=[{"value": str(o), "label": str(o)} for o in f.get("options") or []],
+                          value=value, param_name=param_of(f))]
+    return [ui.Text(f"{f.get('label')} ({f.get('unit')}, {f.get('min')} - {f.get('max')}; default {f.get('default')})",
+                    variant="caption"),
+            ui.Input(param_name=param_of(f), value=str(f.get("value", "")), placeholder=str(f.get("value", "")))]
+
+
 def _part_form(title: str, fields: list) -> object:
     children: list = []
     for f in fields:
-        children += [
-            ui.Text(f"{f.get('label')} ({f.get('unit')}, {f.get('min')} - {f.get('max')}; default {f.get('default')})",
-                    variant="caption"),
-            ui.Input(param_name=param_of(f), value=str(f.get("value", "")), placeholder=str(f.get("value", ""))),
-        ]
+        children += _field_nodes(f)
+    editable = [f for f in fields if not f.get("read_only")]
+    if not editable:      # a part with nothing to set draws no save button
+        return ui.Section(title=title, children=children)
     return ui.Section(title=title, children=[
         ui.Form(action="save_proof_policy", submit_label=f"Save {title.lower()}",
-                defaults={param_of(f): str(f.get("value", "")) for f in fields}, children=children),
+                defaults={param_of(f): str(f.get("value", "")) for f in editable}, children=children),
     ])
 
 
