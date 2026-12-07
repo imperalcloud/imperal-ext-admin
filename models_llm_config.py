@@ -56,7 +56,7 @@ class SaveLlmConfigParams(BaseModel):
                 continue
             ann = field.annotation
             args = getattr(ann, "__args__", ())
-            if int in args or bool in args:
+            if int in args or bool in args or float in args:
                 data[name] = None
         return data
     provider: str = Field(default="", description="LLM provider")
@@ -671,6 +671,30 @@ class SaveLlmConfigParams(BaseModel):
             "Reads at core/coding_thread.py:THREAD_WINDOW_BUDGET_CHARS via activities/coding_thread.py."
         ),
     )
+    # ── Progress control of a long run (spec v1 §K): the kernel reads these six from this store
+    # (core/progress_facts.py ADMIN_FIELDS via get_admin_llm_config_field). Blank = the kernel's own value; a value
+    # is bounded exactly as the kernel bounds it (ProgressParams.from_values), so the panel never accepts a number
+    # the kernel would silently change.
+    lyapunov_exploration_steps: Optional[int] = Field(
+        default=None, ge=2,
+        description="UNIT: steps. How long exploration may run before it must pay off. Blank = twice the turn's own "
+                    "step cap (the kernel derives it per turn).")
+    lyapunov_change_credit: Optional[float] = Field(
+        default=None, ge=0.0, le=0.9,
+        description="Share of the remaining gap a verified change closes. Blank = the kernel's value.")
+    lyapunov_drift_rate: Optional[float] = Field(
+        default=None, ge=0.01, le=0.9,
+        description="How fast drift grows over wasted steps. Blank = the kernel's value (drift reaches ~2/3 after "
+                    "one window of wasted steps).")
+    lyapunov_window_steps: Optional[int] = Field(
+        default=None, ge=2,
+        description="UNIT: steps. The loop window the run is judged over. Blank = the kernel's value.")
+    lyapunov_runaway_turns: Optional[int] = Field(
+        default=None, ge=1,
+        description="UNIT: turns. Turns without proven progress before a long run parks. Blank = the kernel's value.")
+    lyapunov_max_turns: Optional[int] = Field(
+        default=None, ge=1,
+        description="UNIT: turns. The hard cap on a long run's turns. Blank = the kernel's value.")
     coding_thread_keep_recent: Optional[int] = Field(
         default=None, ge=4, le=200,
         description=(

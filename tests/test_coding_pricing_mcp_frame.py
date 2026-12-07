@@ -31,7 +31,7 @@ def test_the_panel_form_carries_the_mcp_frame_price():
     import inspect
     import panels_system_pricing as psp
     src = inspect.getsource(psp)
-    assert 'param_name="mcp_frame"' in src and '"mcp_frame": int(coding.get("mcp_frame"' in src
+    assert 'param_name="mcp_frame"' in src and "mcp_frame" in psp.CODING_KEYS
 
 
 @pytest.mark.asyncio

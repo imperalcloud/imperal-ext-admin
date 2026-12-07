@@ -22,6 +22,7 @@ from __future__ import annotations
 from imperal_sdk import ui
 from panels_llm_form_tbc import build_tbc_section
 from panels_llm_form_coding_thread import build_coding_thread_section
+from panels_llm_form_progress import build_progress_section, progress_defaults
 from panels_llm_form_tiers import build_tiers_section
 from panels_llm_form_sampling import build_purpose_ai_params_section, build_thinking_governance_section
 from panels_llm_form_automation import build_automation_section
@@ -399,6 +400,8 @@ def build_llm_form(
         "coding_thread_keep_recent": int((coding_thread_config or {}).get("coding_thread_keep_recent", 20)),
         "coding_thread_input_cap": int((coding_thread_config or {}).get("coding_thread_input_cap", 120000)),
         "coding_thread_max_rounds": int((coding_thread_config or {}).get("coding_thread_max_rounds", 12)),
+        # the progress tunables live in the same store (cfg); blank = the kernel's own value, never a copy of it
+        **progress_defaults(coding_thread_config),
         # Docs router budget. Fallback mirrors the kernel's own
         # _DEFAULT_PICK_MAX_TOKENS (200) so a blank store renders the value the
         # kernel actually runs with — not an aspirational number.
@@ -777,6 +780,9 @@ def build_llm_form(
 
             # ── 6b · Webbee Code Thread Compaction ────────────────
             build_coding_thread_section(defaults),
+
+            # ── 6b' · Progress control of a long run (spec v1 §K) ─
+            build_progress_section(defaults),
 
             # ── 6c · Docs Knowledge (search_docs) ─────────────────
             ui.Section(title="\U0001f4da Docs Knowledge (search_docs)",

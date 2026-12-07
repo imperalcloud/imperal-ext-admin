@@ -27,7 +27,8 @@ async def test_the_panel_draws_every_setting_the_gateway_names():
         out = _dump(await pp.build_proof_policy(object()))
     assert "Answer check level" in out and "gate__confirm_level" in out and "frame__p0_chars" in out
     assert "Call check" in out and "Context timing" in out and "save_proof_policy" in out
-    assert "proof" in panels._BUILDERS and any(s["id"] == "proof" for s in panels._SECTIONS)
+    # reached through "Tools & prices" (spec v1 §D1), its own builder kept for links
+    assert "proof" in panels._BUILDERS and any(s["id"] == "tools_prices" for s in panels._SECTIONS)
 
 
 @pytest.mark.asyncio

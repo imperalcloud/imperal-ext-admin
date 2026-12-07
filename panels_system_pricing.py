@@ -4,6 +4,10 @@
 
 Prefills from the source via the internal GET endpoints; saves via the
 save_platform_fees / save_token_rate handlers.
+
+One source per price (spec v1 §K, owner D1 2026-12-05): every value shown is the gateway's answer. The admin keeps
+no defaults of its own -- a copy here drifted from the source (the frame price read 5 while the gateway's is 25), and
+a form drawn from a copy saves the copy back. A part the gateway did not answer is said so, with no form to save.
 """
 from __future__ import annotations
 
@@ -18,10 +22,15 @@ from app import AUTH_GW, AUTH_SERVICE_TOKEN
 
 log = logging.getLogger("admin")
 
-_DEFAULT_FEES = {"economy": 60, "standard": 250, "premium": 2200}
-_DEFAULT_RATE = 1000
-_DEFAULT_CATS = {"read": 1, "write": 5, "destructive": 10}
-_DEFAULT_CODING = {"markup": 3.0, "credits_per_dollar": 1000, "min_charge": 0, "grace_cap": 1000, "low_warn_threshold": 500, "mcp_frame": 5}
+FEES_PATH = "/v1/internal/billing/platform-fees"
+RATE_PATH = "/v1/internal/billing/token-rate"
+CATS_PATH = "/v1/internal/billing/category-defaults"
+CODING_PATH = "/v1/internal/billing/coding-pricing"
+# the fields each form saves: all of them come from the gateway's answer, or the form is not drawn
+FEES_KEYS = ("economy", "standard", "premium")
+RATE_KEYS = ("token_rate",)
+CATS_KEYS = ("read", "write", "destructive")
+CODING_KEYS = ("markup", "credits_per_dollar", "min_charge", "grace_cap", "low_warn_threshold", "mcp_frame")
 
 
 async def _get(path: str) -> dict:
@@ -42,63 +51,58 @@ async def _get(path: str) -> dict:
         return {}
 
 
+def _read(answer: dict, keys: tuple) -> bool:
+    return isinstance(answer, dict) and all(answer.get(k) is not None for k in keys)
+
+
+def _unread(title: str, path: str) -> object:
+    return ui.Alert(title=f"{title}: not read",
+                    message=f"The gateway did not answer {path}. Nothing is shown in place of its values, and this "
+                            "part cannot be saved until it answers.",
+                    type="warning")
+
+
 async def build_system_pricing(ctx, **kwargs):
     fees, rate, cats, coding = await asyncio.gather(
-        _get("/v1/internal/billing/platform-fees"),
-        _get("/v1/internal/billing/token-rate"),
-        _get("/v1/internal/billing/category-defaults"),
-        _get("/v1/internal/billing/coding-pricing"),
-    )
-    fees = fees or {}
-    rate = rate or {}
-    cats = cats or {}
-    coding = coding or {}
+        _get(FEES_PATH), _get(RATE_PATH), _get(CATS_PATH), _get(CODING_PATH))
 
     fees_form = ui.Form(
         action="save_platform_fees",
         submit_label="Save Platform Fees",
-        defaults={
-            "economy": int(fees.get("economy", _DEFAULT_FEES["economy"])),
-            "standard": int(fees.get("standard", _DEFAULT_FEES["standard"])),
-            "premium": int(fees.get("premium", _DEFAULT_FEES["premium"])),
-        },
+        defaults={k: int(fees[k]) for k in FEES_KEYS},
         children=[
             ui.Section(title="Per-action platform fee (credits)", children=[
                 ui.Text("Charged per agent action on top of the extension price; "
                         "BYOLLM users are not charged this. Applies within ~1 min.",
                         variant="caption"),
                 ui.Text("Economy tier", variant="caption"),
-                ui.Input(param_name="economy", placeholder="e.g. 60"),
+                ui.Input(param_name="economy", placeholder="credits"),
                 ui.Text("Standard tier (default model)", variant="caption"),
-                ui.Input(param_name="standard", placeholder="e.g. 250"),
+                ui.Input(param_name="standard", placeholder="credits"),
                 ui.Text("Premium tier", variant="caption"),
-                ui.Input(param_name="premium", placeholder="e.g. 2200"),
+                ui.Input(param_name="premium", placeholder="credits"),
             ]),
         ],
-    )
+    ) if _read(fees, FEES_KEYS) else _unread("Platform fees", FEES_PATH)
 
     rate_form = ui.Form(
         action="save_token_rate",
         submit_label="Save Credit Rate",
-        defaults={"token_rate": int(rate.get("token_rate", _DEFAULT_RATE))},
+        defaults={"token_rate": int(rate["token_rate"])},
         children=[
             ui.Section(title="$ → credit conversion", children=[
                 ui.Text("How many credits a customer gets per $1 on top-up. "
                         "Applies within ~1 min.", variant="caption"),
                 ui.Text("Credits per $1", variant="caption"),
-                ui.Input(param_name="token_rate", placeholder="e.g. 1000"),
+                ui.Input(param_name="token_rate", placeholder="credits"),
             ]),
         ],
-    )
+    ) if _read(rate, RATE_KEYS) else _unread("Credit rate", RATE_PATH)
 
     cats_form = ui.Form(
         action="save_category_defaults",
         submit_label="Save Default Function Prices",
-        defaults={
-            "read": int(cats.get("read", _DEFAULT_CATS["read"])),
-            "write": int(cats.get("write", _DEFAULT_CATS["write"])),
-            "destructive": int(cats.get("destructive", _DEFAULT_CATS["destructive"])),
-        },
+        defaults={k: int(cats[k]) for k in CATS_KEYS},
         children=[
             ui.Section(title="Default base price per action (credits)", children=[
                 ui.Text(
@@ -108,46 +112,40 @@ async def build_system_pricing(ctx, **kwargs):
                     "it); the platform fee above is added on top separately. Applies within ~1 min.",
                     variant="caption"),
                 ui.Text("Read actions (view/list/search)", variant="caption"),
-                ui.Input(param_name="read", placeholder="e.g. 1"),
+                ui.Input(param_name="read", placeholder="credits"),
                 ui.Text("Write actions (create/update)", variant="caption"),
-                ui.Input(param_name="write", placeholder="e.g. 5"),
+                ui.Input(param_name="write", placeholder="credits"),
                 ui.Text("Destructive actions (delete/remove)", variant="caption"),
-                ui.Input(param_name="destructive", placeholder="e.g. 10"),
+                ui.Input(param_name="destructive", placeholder="credits"),
             ]),
         ],
-    )
+    ) if _read(cats, CATS_KEYS) else _unread("Default function prices", CATS_PATH)
 
     coding_form = ui.Form(
         action="save_coding_pricing",
         submit_label="Save Coding Pricing",
-        defaults={
-            "markup": float(coding.get("markup", _DEFAULT_CODING["markup"])),
-            "credits_per_dollar": int(coding.get("credits_per_dollar", _DEFAULT_CODING["credits_per_dollar"])),
-            "min_charge": int(coding.get("min_charge", _DEFAULT_CODING["min_charge"])),
-            "grace_cap": int(coding.get("grace_cap", _DEFAULT_CODING["grace_cap"])),
-            "low_warn_threshold": int(coding.get("low_warn_threshold", _DEFAULT_CODING["low_warn_threshold"])),
-            "mcp_frame": int(coding.get("mcp_frame", _DEFAULT_CODING["mcp_frame"])),
-        },
+        defaults={"markup": float(coding["markup"]),
+                  **{k: int(coding[k]) for k in CODING_KEYS if k != "markup"}},
         children=[
             ui.Section(title="Coding agent (webbee-code terminal) pricing", children=[
                 ui.Text("Coding turns charge credits = real LLM cost x markup. grace_cap bounds the "
                         "in-flight overdraft (server-capped at 20000); the user is warned below the "
                         "low-balance threshold. Applies within ~1 min.", variant="caption"),
                 ui.Text("Markup (x real LLM cost)", variant="caption"),
-                ui.Input(param_name="markup", placeholder="e.g. 3.0"),
+                ui.Input(param_name="markup", placeholder="x real LLM cost"),
                 ui.Text("Credits per $1", variant="caption"),
-                ui.Input(param_name="credits_per_dollar", placeholder="e.g. 1000"),
+                ui.Input(param_name="credits_per_dollar", placeholder="credits"),
                 ui.Text("Minimum charge per billed turn (credits)", variant="caption"),
-                ui.Input(param_name="min_charge", placeholder="e.g. 0"),
+                ui.Input(param_name="min_charge", placeholder="credits"),
                 ui.Text("In-flight grace overdraft cap (credits)", variant="caption"),
-                ui.Input(param_name="grace_cap", placeholder="e.g. 1000"),
+                ui.Input(param_name="grace_cap", placeholder="credits"),
                 ui.Text("Low-balance warn threshold (credits)", variant="caption"),
-                ui.Input(param_name="low_warn_threshold", placeholder="e.g. 500"),
+                ui.Input(param_name="low_warn_threshold", placeholder="credits"),
                 ui.Text("imperal-mcp frame price (credits per frame, 0 = free)", variant="caption"),
-                ui.Input(param_name="mcp_frame", placeholder="e.g. 5"),
+                ui.Input(param_name="mcp_frame", placeholder="credits"),
             ]),
         ],
-    )
+    ) if _read(coding, CODING_KEYS) else _unread("Coding pricing", CODING_PATH)
 
     return ui.Stack(children=[
         ui.Header("System Pricing", level=3),
