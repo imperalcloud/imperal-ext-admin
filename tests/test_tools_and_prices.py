@@ -57,10 +57,11 @@ def test_the_admin_keeps_no_prices_of_its_own():
     assert "_DEFAULT_" not in src and "e.g." not in src
 
 
-def test_the_sidebar_has_one_tools_and_prices_entry():
+def test_the_sidebar_keeps_checks_and_both_pricing_entries():
+    """The owner's menu (2026-12-07): Checks & Safety (the old/new switches), LLM Pricing and System Pricing stay
+    their own entries; 5.30.0 folded them into one, and the switches vanished from the menu."""
     ids = [s["id"] for s in panels._SECTIONS]
-    assert "tools_prices" in ids and not {"proof", "pricing", "system_pricing"} & set(ids)
-    assert {"proof", "pricing", "system_pricing", "tools_prices"} <= set(panels._BUILDERS)   # old links still open
+    assert {"proof", "pricing", "system_pricing"} <= set(ids) and "tools_prices" not in ids
 
 
 def test_the_progress_tunables_are_blank_unless_set_and_bounded_as_the_kernel_bounds_them():
