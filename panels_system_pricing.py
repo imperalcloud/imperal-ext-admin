@@ -27,7 +27,7 @@ RATE_PATH = "/v1/internal/billing/token-rate"
 CATS_PATH = "/v1/internal/billing/category-defaults"
 CODING_PATH = "/v1/internal/billing/coding-pricing"
 # the fields each form saves: all of them come from the gateway's answer, or the form is not drawn
-FEES_KEYS = ("economy", "standard", "premium")
+FEES_KEYS = ("economy", "standard", "premium", "byollm")
 RATE_KEYS = ("token_rate",)
 CATS_KEYS = ("read", "write", "destructive")
 CODING_KEYS = ("markup", "credits_per_dollar", "min_charge", "grace_cap", "low_warn_threshold", "mcp_frame")
@@ -72,8 +72,8 @@ async def build_system_pricing(ctx, **kwargs):
         defaults={k: int(fees[k]) for k in FEES_KEYS},
         children=[
             ui.Section(title="Per-action platform fee (credits)", children=[
-                ui.Text("Charged per agent action on top of the extension price; "
-                        "BYOLLM users are not charged this. Applies within ~1 min.",
+                ui.Text("Charged per agent action on top of the extension price "
+                        "(BYOLLM users pay the BYOLLM platform fee below). Applies within ~1 min.",
                         variant="caption"),
                 ui.Text("Economy tier", variant="caption"),
                 ui.Input(param_name="economy", placeholder="credits"),
@@ -81,6 +81,8 @@ async def build_system_pricing(ctx, **kwargs):
                 ui.Input(param_name="standard", placeholder="credits"),
                 ui.Text("Premium tier", variant="caption"),
                 ui.Input(param_name="premium", placeholder="credits"),
+                ui.Text("BYOLLM (own LLM key)", variant="caption"),
+                ui.Input(param_name="byollm", placeholder="credits"),
             ]),
         ],
     ) if _read(fees, FEES_KEYS) else _unread("Platform fees", FEES_PATH)

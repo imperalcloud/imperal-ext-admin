@@ -1,8 +1,8 @@
 {
   "manifest_schema_version": 3,
-  "sdk_version": "6.18.1",
+  "sdk_version": "6.18.2",
   "app_id": "admin",
-  "version": "5.30.1",
+  "version": "5.30.2",
   "name": "Admin",
   "description": "Administrative control plane — manage users, roles, RBAC scopes, billing limits, payment plans, extension installs, LLM model configuration, and tenant-wide settings.",
   "icon": "icon.svg",
@@ -16300,7 +16300,7 @@
     },
     {
       "name": "save_platform_fees",
-      "description": "Save per-tier platform fees (economy/standard/premium) to the billing config.",
+      "description": "Save per-tier platform fees (economy/standard/premium/byollm) to the billing config.",
       "action_type": "write",
       "chain_callable": true,
       "effects": [
@@ -16329,6 +16329,21 @@
             "minimum": 0,
             "title": "Premium",
             "type": "integer"
+          },
+          "byollm": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "BYOLLM platform fee (credits); leave out to keep it",
+            "title": "Byollm"
           }
         },
         "required": [
@@ -16340,7 +16355,7 @@
         "type": "object"
       },
       "return_schema": {
-        "description": "Receipt for save_platform_fees (kind='platformfee').\nMirrors handler return keys verbatim: {economy, standard, premium, action}.",
+        "description": "Receipt for save_platform_fees (kind='platformfee').\nMirrors handler return keys verbatim: {economy, standard, premium, byollm, action}.",
         "properties": {
           "id": {
             "anyOf": [
@@ -16445,6 +16460,18 @@
             ],
             "default": null,
             "title": "Premium"
+          },
+          "byollm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Byollm"
           },
           "action": {
             "anyOf": [

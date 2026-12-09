@@ -10,7 +10,7 @@ import panels_system_pricing as psp
 from models_llm_config import SaveLlmConfigParams
 from panels_llm_form_progress import PROGRESS_FIELDS, progress_defaults
 
-FULL = {"/platform-fees": {"economy": 60, "standard": 250, "premium": 2200},
+FULL = {"/platform-fees": {"economy": 60, "standard": 250, "premium": 2200, "byollm": 60},
         "/token-rate": {"token_rate": 1000},
         "/category-defaults": {"read": 1, "write": 5, "destructive": 10},
         "/coding-pricing": {"markup": 1.4, "credits_per_dollar": 1000, "min_charge": 0, "grace_cap": 1000,

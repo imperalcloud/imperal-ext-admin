@@ -258,10 +258,11 @@ class LLMModelRateReceipt(sdl.Entity):
 
 class PlatformFeeReceipt(sdl.Entity):
     """Receipt for save_platform_fees (kind='platformfee').
-    Mirrors handler return keys verbatim: {economy, standard, premium, action}."""
+    Mirrors handler return keys verbatim: {economy, standard, premium, byollm, action}."""
     economy: Optional[int] = None
     standard: Optional[int] = None
     premium: Optional[int] = None
+    byollm: Optional[int] = None
     action: Optional[str] = None
 
     @model_validator(mode="before")

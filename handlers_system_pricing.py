@@ -24,6 +24,7 @@ class SavePlatformFeesParams(BaseModel):
     economy: int = Field(..., ge=0, le=100_000, description="Economy tier platform fee (credits)")
     standard: int = Field(..., ge=0, le=100_000, description="Standard tier platform fee (credits)")
     premium: int = Field(..., ge=0, le=100_000, description="Premium tier platform fee (credits)")
+    byollm: Optional[int] = Field(None, ge=0, le=100_000, description="BYOLLM platform fee (credits); leave out to keep it")
 
 
 class SaveTokenRateParams(BaseModel):
@@ -32,12 +33,12 @@ class SaveTokenRateParams(BaseModel):
 
 @chat.function("save_platform_fees", action_type="write", effects=["update:platform_fees"],
                event="platform_fees_saved", data_model=PlatformFeeReceipt,
-               description="Save per-tier platform fees (economy/standard/premium) to the billing config.")
+               description="Save per-tier platform fees (economy/standard/premium/byollm) to the billing config.")
 async def fn_save_platform_fees(ctx, params: SavePlatformFeesParams) -> ActionResult:
-    """Save per-tier platform fees (economy/standard/premium) to the billing config."""
+    """Save per-tier platform fees (economy/standard/premium/byollm) to the billing config."""
     if not AUTH_GW or not AUTH_SERVICE_TOKEN:
         return ActionResult.error("missing AUTH_GW or AUTH_SERVICE_TOKEN")
-    body = params.model_dump()
+    body = params.model_dump(exclude_none=True)
     payload, error = await _admin_put_checked(
         "/v1/internal/billing/platform-fees",
         body,
@@ -46,9 +47,10 @@ async def fn_save_platform_fees(ctx, params: SavePlatformFeesParams) -> ActionRe
     )
     if error:
         return ActionResult.error(error)
+    byo_txt = str(params.byollm) if params.byollm is not None else "kept"
     return ActionResult.success(
         data={**body, "action": "saved"},
-        summary=f"Platform fees saved (economy {params.economy} / standard {params.standard} / premium {params.premium} cr). Applies within ~1 min.",
+        summary=f"Platform fees saved (economy {params.economy} / standard {params.standard} / premium {params.premium} / byollm {byo_txt} cr). Applies within ~1 min.",
         refresh_panels=["tools"],
     )
 
