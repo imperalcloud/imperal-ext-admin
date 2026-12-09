@@ -82,6 +82,10 @@ _PURPOSE_MODELS: list[tuple[str, str, str]] = [
      "talk or work, which apps and tools, what it is about -- the frame is then built of that alone. It runs on "
      "EVERY message and its answer is short and structured: pick a fast, cheap, accurate model. Blank = the "
      "Judge model above."),
+    ("voice_guide", "Voice Guide · Live Voice Conversation",
+     "Reads spoken messages in Live Conversation (voice_mode=live, purpose=voice_guide) for ultra-low-latency "
+     "spoken answers and openings. Pick a very fast model (default: google/gemini-4-hydrogen via OpenRouter). "
+     "Blank = the Entry Judge model above (then Judge)."),
     ("conversational", "Conversational · Chitchat",
      "Free-form chat and the empty-apps fallback reply (purpose=conversational)."),
     ("step_reclassify", "Step Reclassify · Two-Phase",
@@ -176,6 +180,7 @@ def build_llm_form(
     # imperal:config:llm flat-keys (cfg.get("conversational_model"), etc.).
     conversational_model: str = "",
     entry_model: str = "",
+    voice_guide_model: str = "",
     step_reclassify_model: str = "",
     tool_picker_model: str = "",
     code_model: str = "",
@@ -308,6 +313,7 @@ def build_llm_form(
         "chain_narrative_model": chain_narrative_model if chain_narrative_model != model else "",
         "judge_model": judge_model if judge_model != model else "",
         "entry_model": entry_model if entry_model != model else "",
+        "voice_guide_model": voice_guide_model if voice_guide_model != model else "",
         # Federalization 2026-05-19 — new per-purpose model overrides
         "conversational_model": conversational_model if conversational_model != model else "",
         "step_reclassify_model": step_reclassify_model if step_reclassify_model != model else "",

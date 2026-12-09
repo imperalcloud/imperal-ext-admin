@@ -35,6 +35,7 @@ PURPOSE_SLOTS: tuple[tuple[str, str], ...] = (
     ("chain_narrative", "Chain Narrator · final multi-step reply"),
     ("judge",           "Judge · truth door, step review, Gate 6"),
     ("entry",           "Entry Judge · reads every message before the turn starts"),
+    ("voice_guide",     "Voice Guide · live voice conversation (voice_mode=live)"),
     ("conversational",  "Conversational · chitchat fall-through"),
     ("step_reclassify", "Step Reclassify · binds args before write steps"),
     ("tool_picker",     "Tool Picker · chain disambiguation"),
@@ -161,7 +162,7 @@ def normalise_rates(raw: list[dict] | None) -> dict[str, ModelRate]:
 
 # A blank slot inherits the global default -- except a slot the kernel routes to ANOTHER slot when blank: the entry
 # judge with no model of its own runs on the judge's (kernel core.work_intent.reader_purpose).
-SLOT_FALLBACK: dict[str, str] = {"entry": "judge"}
+SLOT_FALLBACK: dict[str, str] = {"entry": "judge", "voice_guide": "entry"}
 
 
 def resolve_slot(
@@ -184,8 +185,17 @@ def resolve_slot(
     configured = str(cfg.get(f"{purpose}_model") or "").strip()
     global_default = str(cfg.get("model") or "").strip()
 
-    parent = SLOT_FALLBACK.get(purpose, "")
-    parent_model = str(cfg.get(f"{parent}_model") or "").strip() if parent else ""
+    parent = ""
+    parent_model = ""
+    seen = {purpose}
+    cur = SLOT_FALLBACK.get(purpose, "")
+    while cur and cur not in seen:
+        seen.add(cur)
+        cand = str(cfg.get(f"{cur}_model") or "").strip()
+        if cand:
+            parent, parent_model = cur, cand
+            break
+        cur = SLOT_FALLBACK.get(cur, "")
 
     if configured:
         effective, source = configured, "explicit"

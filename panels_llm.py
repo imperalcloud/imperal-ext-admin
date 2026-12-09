@@ -271,6 +271,7 @@ async def build_llm(ctx, run_test: str = "", llm_view: str = "", llm_slot: str =
     chain_narrative = cfg.get("chain_narrative_model", "")
     judge = cfg.get("judge_model", "")
     entry = cfg.get("entry_model", "")     # the judge on entry (purpose=entry): blank = the judge's model
+    voice_guide = cfg.get("voice_guide_model", "")  # live voice Guide (purpose=voice_guide): blank = entry -> judge
     # Federalization 2026-05-19 — new per-purpose model overrides
     conversational = cfg.get("conversational_model", "")
     step_reclassify = cfg.get("step_reclassify_model", "")
@@ -348,6 +349,7 @@ async def build_llm(ctx, run_test: str = "", llm_view: str = "", llm_slot: str =
             # Federalization 2026-05-19 — new per-purpose model overrides
             conversational_model=conversational,
             entry_model=entry,
+            voice_guide_model=voice_guide,
             step_reclassify_model=step_reclassify,
             tool_picker_model=tool_picker,
             action_narrator_model=action_narrator,
