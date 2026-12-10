@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import logging
 
-from pydantic import BaseModel, Field
+from typing import Any
+
+from pydantic import BaseModel, Field, model_validator
 
 from app import (
     ext, chat, ActionResult, AUTH_GW, AUTH_SERVICE_TOKEN,
@@ -32,15 +34,15 @@ class _Receipt(BaseModel):
 # ── Voice pricing (STT + TTS) ─────────────────────────────────────────────
 
 class SaveVoiceCostsParams(BaseModel):
-    stt: int = Field(..., ge=0, le=1_000_000, description="Credits charged per voice transcription (STT)")
-    speak: int = Field(..., ge=0, le=1_000_000, description="Credits charged per spoken reply synthesis (TTS)")
+    stt: int = Field(..., ge=0, le=1_000_000, description="Minimum credits charged per voice transcription (STT floor)")
+    speak: int = Field(..., ge=0, le=1_000_000, description="Minimum credits charged per spoken reply synthesis (TTS floor)")
 
 
 @chat.function("save_voice_costs", action_type="write", effects=["update:voice_costs"],
                event="voice_costs_saved", data_model=_Receipt,
-               description="Save the per-action voice costs (STT transcription + TTS spoken reply) to the billing config.")
+               description="Save the minimum per-call voice charges (STT/TTS floors) to the billing config. Actual billing is provider cost x system markup, with these values as the floor.")
 async def fn_save_voice_costs(ctx, params: SaveVoiceCostsParams) -> ActionResult:
-    """Save the per-action voice costs (STT transcription + TTS spoken reply) to the billing config."""
+    """Save the minimum per-call voice charges (STT/TTS floors) to the billing config."""
     if not AUTH_GW or not AUTH_SERVICE_TOKEN:
         return ActionResult.error("missing AUTH_GW or AUTH_SERVICE_TOKEN")
     body = {"stt": params.stt, "speak": params.speak}
@@ -54,7 +56,7 @@ async def fn_save_voice_costs(ctx, params: SaveVoiceCostsParams) -> ActionResult
         return ActionResult.error(error)
     return ActionResult.success(
         data={**body, "action": "saved"},
-        summary=f"Voice pricing saved (STT {params.stt} / TTS {params.speak} cr). Applies within ~1 min.",
+        summary=f"Voice minimum charges saved (STT floor {params.stt} / TTS floor {params.speak} cr). Applies within ~1 min.",
         refresh_panels=["tools"],
     )
 
@@ -80,6 +82,13 @@ for _name, _description in VOICE_SECRETS.items():
 # ── Voice provider (per function: format, address, model, voices) ────────
 
 class SaveVoiceProviderParams(BaseModel):
+    @model_validator(mode="before")
+    @classmethod
+    def _blank_optional_ints_to_none(cls, data: Any) -> Any:
+        if isinstance(data, dict) and data.get("chunk_ms") == "":
+            data = {**data, "chunk_ms": None}
+        return data
+
     function: str = Field(..., pattern="^(stt|tts|speechify)$",
                           description="Voice function: 'stt' (speech to text), 'tts' (text to speech), 'speechify' (the model that rewrites an answer for speaking)")
     api: str = Field(default="openai", pattern="^(openai|gemini)$",
@@ -88,6 +97,10 @@ class SaveVoiceProviderParams(BaseModel):
     model: str = Field(default="", description="Model id for this function")
     enabled: bool | None = Field(default=None, description="speechify only: false switches the spoken-form rewrite off - replies are then spoken as written. Left out = unchanged")
     custom_model: str = Field(default="", description="A model id typed by hand; overrides 'model' when given")
+    streaming_mode: str = Field(default="", pattern="^(|auto|native|chunked|off)$",
+                                description="stt only: live streaming transcription mode ('auto', 'native', 'chunked', or 'off')")
+    chunk_ms: int | None = Field(default=None, ge=300, le=5000,
+                                 description="stt only: audio chunk duration in ms for chunked live transcription (300..5000, default 1000)")
     voices: list[str] = Field(default_factory=list, description="tts only: the voices users may choose. Empty = the format's own list")
     default_voice: str = Field(default="", description="tts only: the voice used when a user has chosen none")
     style: str | None = Field(default=None, description="tts only: the speaking style sent to the provider")
@@ -96,7 +109,7 @@ class SaveVoiceProviderParams(BaseModel):
 @chat.function("save_voice_provider", action_type="write", effects=["update:voice_provider"],
                event="voice_provider_saved", data_model=_Receipt,
                description="Save the provider of one voice function (speech to text, text to speech, or the spoken-form model): "
-                           "its format (OpenAI-compatible or Gemini), base URL, model and - for text to speech - voices and style. "
+                           "its format (OpenAI-compatible or Gemini), base URL, model, live STT streaming settings, and - for text to speech - voices and style. "
                            "The API key is not set here: it is the secret voice_api_key in this extension's Secrets.")
 async def fn_save_voice_provider(ctx, params: SaveVoiceProviderParams) -> ActionResult:
     """Save the provider settings of one voice function. Keys are this extension's secrets, never a parameter here."""
@@ -108,6 +121,11 @@ async def fn_save_voice_provider(ctx, params: SaveVoiceProviderParams) -> Action
         "base_url": params.base_url.strip(),
         "model": (params.custom_model or params.model).strip(),
     }
+    if fn == "stt":
+        if params.streaming_mode:
+            section["streaming_mode"] = params.streaming_mode
+        if params.chunk_ms is not None:
+            section["chunk_ms"] = int(params.chunk_ms)
     if fn == "speechify" and params.enabled is not None:
         section["enabled"] = bool(params.enabled)
     if fn == "tts":

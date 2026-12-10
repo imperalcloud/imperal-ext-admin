@@ -14,6 +14,7 @@ import logging
 from imperal_sdk import ui
 
 from app import _gw_request
+from panels_voice_guide import build_voice_guide_card
 from panels_voice_provider import build_voice_provider
 
 log = logging.getLogger("admin")
@@ -33,37 +34,65 @@ async def _get(path: str) -> dict:
 
 
 async def build_voice(ctx, run_test: str = "", **kwargs):
-    costs, master, roles, provider = await asyncio.gather(
+    costs, master, roles, coding, voice_guide_card = await asyncio.gather(
         _get("/v1/internal/billing/voice-costs"),
         _get("/v1/internal/billing/voice-enabled"),
         _gw_request("GET", "/v1/roles"),
-        build_voice_provider(ctx, run_test=run_test),
+        _get("/v1/internal/billing/coding-pricing"),
+        build_voice_guide_card(ctx),
     )
+    provider = await build_voice_provider(ctx, run_test=run_test, voice_guide_card=voice_guide_card)
     costs = costs or {}
     master = master or {}
+    coding = coding or {}
+    markup = coding.get("markup")
+    markup_str = f"{float(markup):g}x" if isinstance(markup, (int, float)) else "1.4x"
     enabled = bool(master.get("enabled", True))
     roles = roles if isinstance(roles, list) else []
 
     # ── Pricing ──────────────────────────────────────────────────────────
     costs_form = ui.Form(
         action="save_voice_costs",
-        submit_label="Save Voice Pricing",
+        submit_label="Save Minimum Charges",
         defaults={
             "stt": int(costs.get("stt", _DEFAULT_COSTS["stt"])),
             "speak": int(costs.get("speak", _DEFAULT_COSTS["speak"])),
         },
         children=[
-            ui.Section(title="Per-action voice cost (credits)", children=[
-                ui.Text("Charged per voice action. STT = transcribing an inbound voice "
-                        "message; TTS = synthesizing a spoken reply. A cache hit is free. "
-                        "Voice is the platform's provider cost, so it is billed even for BYOLLM "
-                        "users. Applies within ~1 min.", variant="caption"),
-                ui.Text("Transcription (STT) — per voice message", variant="caption"),
-                ui.Input(param_name="stt", placeholder="e.g. 20"),
-                ui.Text("Spoken reply (TTS) — per synthesis", variant="caption"),
-                ui.Input(param_name="speak", placeholder="e.g. 15"),
+            ui.Section(title="Minimum charge per voice call (credits)", children=[
+                ui.Text(
+                    f"Actual billing = provider cost × system markup (configured in System Pricing → "
+                    f"Coding Agent Pricing, currently {markup_str}). The values below are the minimum "
+                    "charge (floor) per call. Cached TTS replies are free. Voice uses platform provider "
+                    "keys, so it is billed even for BYOLLM users. Applies within ~1 min.",
+                    variant="caption",
+                ),
+                ui.Text("Minimum charge · Speech to text (STT)", variant="caption"),
+                ui.Input(param_name="stt", placeholder="e.g. 10"),
+                ui.Text("Minimum charge · Text to speech (TTS)", variant="caption"),
+                ui.Input(param_name="speak", placeholder="e.g. 5"),
             ]),
         ],
+    )
+    pricing_card = ui.Card(
+        title=f"Voice Billing & Minimum Charges (provider cost × {markup_str})",
+        content=ui.Stack(direction="v", gap=2, children=[
+            costs_form,
+            ui.Stack(direction="h", gap=1, wrap=True, children=[
+                ui.Button(
+                    label="Adjust markup in System Pricing",
+                    variant="ghost",
+                    size="sm",
+                    on_click=ui.Call("__panel__tools", active="system_pricing", section=""),
+                ),
+                ui.Button(
+                    label="Manage model rates in LLM Pricing",
+                    variant="ghost",
+                    size="sm",
+                    on_click=ui.Call("__panel__tools", active="pricing", section=""),
+                ),
+            ]),
+        ]),
     )
 
     # ── Global master-switch ─────────────────────────────────────────────
@@ -108,12 +137,14 @@ async def build_voice(ctx, run_test: str = "", **kwargs):
 
     return ui.Stack(direction="v", gap=2, children=[
         ui.Header("Voice", level=3),
-        ui.Text("Control voice pricing, the global on/off, and which roles / users can use voice. "
-                "Connector & Connections access per role moved to the Roles tab; per-plan features "
-                "to the Plans tab.", variant="caption"),
-        ui.Header("Voice provider", level=4),
+        ui.Text("Configure voice keys, speech recognition (including live streaming), spoken replies, "
+                "the dedicated Voice Guide model for live conversations, billing minimums, and role access.",
+                variant="caption"),
+        ui.Header("Providers, models & live voice", level=4),
         *provider,
-        ui.Card(title="Voice Pricing (provider cost — STT + TTS)", content=costs_form),
+        ui.Header("Billing & minimum charges", level=4),
+        pricing_card,
+        ui.Header("Access & availability", level=4),
         master_card,
         access_card,
     ])

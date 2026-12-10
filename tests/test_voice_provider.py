@@ -212,3 +212,90 @@ async def test_the_check_button_runs_one_real_check_and_shows_each_function(monk
     assert "status=401 bad key" in text
     await pvp.build_voice_provider(ctx)                       # no check without the button
     assert len(posted) == 1
+
+
+@pytest.mark.asyncio
+async def test_stt_streaming_mode_and_chunk_ms_saved_only_for_stt(monkeypatch, ctx):
+    put, calls = _put_spy(_Resp(body={"stt": {"api": "openai", "model": "google/gemini-3.5-transcribe",
+                                              "streaming_mode": "chunked", "chunk_ms": 800, "key_set": True}}))
+    monkeypatch.setattr(hv, "_admin_put", put)
+    out = await hv.fn_save_voice_provider(ctx, SaveVoiceProviderParams(
+        function="stt", api="openai", model="google/gemini-3.5-transcribe",
+        streaming_mode="chunked", chunk_ms=800))
+    assert out.status == "success", getattr(out, "error", None)
+    assert calls[0]["body"]["stt"]["streaming_mode"] == "chunked"
+    assert calls[0]["body"]["stt"]["chunk_ms"] == 800
+
+    # tts ignores stt-only streaming fields
+    put2, calls2 = _put_spy(_Resp(body={"tts": {"api": "openai", "model": "m", "key_set": True}}))
+    monkeypatch.setattr(hv, "_admin_put", put2)
+    await hv.fn_save_voice_provider(ctx, SaveVoiceProviderParams(
+        function="tts", api="openai", model="m", streaming_mode="native", chunk_ms=1200))
+    assert "streaming_mode" not in calls2[0]["body"]["tts"]
+    assert "chunk_ms" not in calls2[0]["body"]["tts"]
+
+
+def test_chunk_ms_validates_300_to_5000_and_coerces_blank():
+    p_blank = SaveVoiceProviderParams(function="stt", model="m", chunk_ms="")
+    assert p_blank.chunk_ms is None
+    for bad in (299, 5001):
+        with pytest.raises(Exception):
+            SaveVoiceProviderParams(function="stt", model="m", chunk_ms=bad)
+    with pytest.raises(Exception):
+        SaveVoiceProviderParams(function="stt", model="m", streaming_mode="invalid")
+
+
+@pytest.mark.asyncio
+async def test_page_shows_streaming_controls_unpriced_warning_and_voice_guide(monkeypatch, ctx, spy):
+    import panels_voice as pv
+    import panels_voice_guide as pvg
+
+    cfg = {
+        **_CFG,
+        "stt": {**_CFG["stt"], "streaming_mode": "auto", "chunk_ms": 1000,
+                "detected_streaming": "chunked", "priced": False},
+        "tts": {**_CFG["tts"], "priced": True},
+        "speechify": {**_CFG["speechify"], "enabled": False, "priced": False},
+    }
+    gw_pvp = spy(responses={("GET", PATH): cfg}, default={"models": []})
+    monkeypatch.setattr(pvp, "_gw_request", gw_pvp)
+    monkeypatch.setattr(pvg, "_gw_request", spy(
+        responses={("GET", "/v1/internal/config/llm"): {"voice_guide_model": "google/gemini-4-hydrogen", "entry_model": "fast/entry"}},
+        default={},
+    ))
+    monkeypatch.setattr(pv, "_gw_request", spy(responses={
+        ("GET", "/v1/internal/billing/voice-costs"): {"stt": 10, "speak": 5},
+        ("GET", "/v1/internal/billing/voice-enabled"): {"enabled": True},
+        ("GET", "/v1/roles"): [{"id": 1, "name": "user", "default_scopes": ["voice:use"]}],
+        ("GET", "/v1/internal/billing/coding-pricing"): {"markup": 1.4},
+    }, default={}))
+
+    tree = await pv.build_voice(ctx)
+    text = _plain(tree)
+    assert "Chunked live (provider does not stream deltas)" in text
+    assert "streaming_mode" in text and "chunk_ms" in text
+    assert "No price set for openai/gpt-transcribe" in text
+    assert "No price set for gpt-4o-mini" not in text          # disabled speechify does not warn
+    assert "Voice Guide (live conversations)" in text
+    assert "google/gemini-4-hydrogen" in text
+    assert "provider cost × 1.4x" in text
+    assert "Minimum charge per voice call (credits)" in text
+    assert "Adjust markup in System Pricing" in text
+    assert "Manage model rates in LLM Pricing" in text
+
+
+def test_llm_config_points_voice_guide_to_voice_section():
+    import panels_llm_form as form
+    node = form.build_llm_form(
+        provider="openrouter", model="anthropic/claude-sonnet-4", base_url="",
+        routing_model="", execution_model="", navigate_model="",
+        chain_narrative_model="", judge_model="",
+        failover_enabled=False, failover_provider="", failover_model="",
+        voice_guide_model="google/gemini-4-hydrogen",
+        view="per-purpose-models",
+    )
+    text = _plain(node)
+    assert "Configured in Admin → Voice" in text
+    assert "Configure Voice Guide in Voice" in text
+    assert "google/gemini-4-hydrogen" in text
+

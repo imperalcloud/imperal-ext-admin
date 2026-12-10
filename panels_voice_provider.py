@@ -35,15 +35,22 @@ API_OPTIONS = [
     {"value": "gemini", "label": "Gemini API (Google)"},
 ]
 
+STREAMING_MODE_OPTIONS = [
+    {"value": "auto", "label": "Auto (use provider stream if supported, otherwise chunked)"},
+    {"value": "native", "label": "Native streaming (provider live stream)"},
+    {"value": "chunked", "label": "Chunked live (short audio chunks + final pass)"},
+    {"value": "off", "label": "Off (transcribe after end of speech)"},
+]
+
 _TITLES = {
     "stt": "Speech to text",
     "tts": "Text to speech - the voice",
     "speechify": "Spoken-form model",
 }
 _WHAT = {
-    "stt": "Transcribes voice messages: the panel microphone and Telegram voice notes.",
-    "tts": "Speaks Webbee's replies in the panel and in Telegram.",
-    "speechify": "Rewrites an answer for speaking (numbers, markdown, links) before it is voiced.",
+    "stt": "Transcribes spoken messages in live voice conversations, the panel microphone, and Telegram voice notes.",
+    "tts": "Speaks Webbee's replies in live voice conversations (streamed directly), the panel, and Telegram.",
+    "speechify": "Rewrites regular replies for speaking (numbers, markdown, links) before synthesis. Not used in live conversations so replies start immediately.",
 }
 _BASE_HINT = {
     "openai": "blank = api.openai.com; OpenRouter: https://openrouter.ai/api/v1",
@@ -126,6 +133,37 @@ def _key_card(cfg: dict) -> object:
     )
 
 
+_STREAM_LABELS = {
+    "native": "Native streaming (confirmed by provider test)",
+    "chunked": "Chunked live (provider does not stream deltas)",
+}
+
+
+def _unpriced_warning(fn: str, sec: dict) -> list:
+    """Warn if the configured model has no price row in LLM Pricing."""
+    model = (sec.get("model") or "").strip()
+    if not model or sec.get("priced") is not False:
+        return []
+    if fn == "speechify" and sec.get("enabled") is False:
+        return []
+    return [
+        ui.Alert(
+            title=f"No price set for {model}",
+            message=(
+                "This model has no rate in LLM Pricing, so calls fall back to the "
+                "minimum charge instead of actual provider cost × markup."
+            ),
+            type="warning",
+        ),
+        ui.Button(
+            label="Set model price in LLM Pricing",
+            variant="ghost",
+            size="sm",
+            on_click=ui.Call("__panel__tools", active="pricing", section=""),
+        ),
+    ]
+
+
 def _function_card(fn: str, sec: dict, listing: dict, owner: str = "admin") -> object:
     api = sec.get("api") or "openai"
     source = sec.get("key_source") or ("shared" if sec.get("key_set") else "none")
@@ -134,6 +172,7 @@ def _function_card(fn: str, sec: dict, listing: dict, owner: str = "admin") -> o
     children: list = [
         ui.Text(_WHAT[fn], variant="caption"),
     ]
+    children += _unpriced_warning(fn, sec)
     if fn == "speechify":
         children += [
             ui.Text("This step is optional. Off = replies are spoken exactly as written: nothing is "
@@ -149,6 +188,29 @@ def _function_card(fn: str, sec: dict, listing: dict, owner: str = "admin") -> o
         ui.Input(param_name="base_url", value=sec.get("base_url") or "", placeholder="https://..."),
     ]
     children += _model_fields(sec, listing)
+    if fn == "stt":
+        streaming_mode = sec.get("streaming_mode") or "auto"
+        chunk_ms = int(sec.get("chunk_ms") or 1000)
+        detected = (sec.get("detected_streaming") or "").strip()
+        detected_line = _STREAM_LABELS.get(
+            detected,
+            "Not tested yet — click Check voice now below to detect whether this provider streams.",
+        )
+        children += [
+            ui.Text(f"Live streaming check: {detected_line}", variant="caption"),
+            ui.Text("Live streaming mode", variant="caption"),
+            ui.Select(
+                options=STREAMING_MODE_OPTIONS,
+                value=streaming_mode,
+                param_name="streaming_mode",
+            ),
+            ui.Text(
+                "Chunk duration for chunked live transcription (ms, 300–5000, default 1000). "
+                "Smaller chunks show text sooner; larger chunks use fewer requests.",
+                variant="caption",
+            ),
+            ui.Input(param_name="chunk_ms", value=str(chunk_ms), placeholder="1000"),
+        ]
     if fn == "tts":
         voices = [v for v in (sec.get("voices") or []) if isinstance(v, str)]
         children += [
@@ -189,15 +251,18 @@ def _check_alerts(result: dict) -> list:
         ok = bool(r.get("ok"))
         if ok:
             got = r.get("text") if "text" in r else f"{r.get('bytes', 0)} bytes of audio"
-            msg = f"OK in {r.get('ms', 0)} ms: {got}"
+            stream = f" · streaming: {r['streaming']}" if fn == "stt" and r.get("streaming") else ""
+            msg = f"OK in {r.get('ms', 0)} ms: {got}{stream}"
         else:
             msg = str(r.get("error") or "no answer")
         out.append(ui.Alert(title=f"Check · {_TITLES[fn]}", message=msg, type="success" if ok else "error"))
     return out
 
 
-async def build_voice_provider(ctx, run_test: str = "") -> list:
-    """The provider part of the Voice page: an optional check result, three cards, the check button."""
+async def build_voice_provider(
+    ctx, run_test: str = "", voice_guide_card: object | None = None,
+) -> list:
+    """The provider part of the Voice page: check results, API key, STT, TTS, optional Voice Guide, Speechify, check button."""
     acting = _acting(ctx)
     cfg = await _gw_request("GET", CONFIG_PATH, acting=acting)
     if not isinstance(cfg, dict):
@@ -217,6 +282,8 @@ async def build_voice_provider(ctx, run_test: str = "") -> list:
         "unless a function has a key of its own.", variant="caption"))
     for fn, listing in zip(FUNCTIONS, listings):
         out.append(_function_card(fn, cfg.get(fn) or {}, listing or {}, cfg.get("secret_owner") or "admin"))
+        if fn == "tts" and voice_guide_card is not None:
+            out.append(voice_guide_card)
     out.append(ui.Button(
         label="Check voice now (one real call per function)", variant="ghost",
         on_click=ui.Call("__panel__tools", section="voice", run_test="1"),

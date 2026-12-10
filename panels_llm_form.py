@@ -476,6 +476,26 @@ def build_llm_form(
         ),
     ]
     for key, label, desc in _PURPOSE_MODELS:
+        if key == "voice_guide":
+            vg_cur = defaults.get("voice_guide_model") or "inherits Entry Judge"
+            model_children.extend([
+                ui.Stack([
+                    ui.Text(label, variant="body"),
+                    ui.Text(
+                        f"Configured in Admin → Voice (current: {vg_cur}). "
+                        "Used only for live voice conversations; text chat uses Entry Judge above.",
+                        variant="caption",
+                    ),
+                ], gap=0),
+                ui.Button(
+                    label="Configure Voice Guide in Voice",
+                    variant="ghost",
+                    size="sm",
+                    on_click=ui.Call("__panel__tools", active="voice", section=""),
+                ),
+                ui.Divider(),
+            ])
+            continue
         model_children.extend([
             ui.Stack([
                 ui.Text(label, variant="body"),
