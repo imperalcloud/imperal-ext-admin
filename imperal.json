@@ -2,7 +2,7 @@
   "manifest_schema_version": 3,
   "sdk_version": "6.18.2",
   "app_id": "admin",
-  "version": "5.30.2",
+  "version": "5.30.3",
   "name": "Admin",
   "description": "Administrative control plane — manage users, roles, RBAC scopes, billing limits, payment plans, extension installs, LLM model configuration, and tenant-wide settings.",
   "icon": "icon.svg",
@@ -14045,6 +14045,18 @@
             "title": "Entry Provider",
             "type": "string"
           },
+          "voice_guide_model": {
+            "default": "",
+            "description": "Voice Guide model (purpose=voice_guide): reads live voice messages (voice_mode=live) before the turn starts. Blank = Entry Judge -> Judge model.",
+            "title": "Voice Guide Model",
+            "type": "string"
+          },
+          "voice_guide_provider": {
+            "default": "",
+            "description": "Voice Guide provider (inferred from the model id when left blank)",
+            "title": "Voice Guide Provider",
+            "type": "string"
+          },
           "conversational_model": {
             "default": "",
             "description": "Conversational (chitchat fall-through) model override",
@@ -15409,6 +15421,30 @@
             "default": "",
             "description": "Per-purpose frequency_penalty for the entry judge",
             "title": "Purpose Entry Frequency Penalty",
+            "type": "string"
+          },
+          "purpose_voice_guide_temperature": {
+            "default": "",
+            "description": "Per-purpose temperature for the live voice guide",
+            "title": "Purpose Voice Guide Temperature",
+            "type": "string"
+          },
+          "purpose_voice_guide_top_p": {
+            "default": "",
+            "description": "Per-purpose top_p for the live voice guide",
+            "title": "Purpose Voice Guide Top P",
+            "type": "string"
+          },
+          "purpose_voice_guide_presence_penalty": {
+            "default": "",
+            "description": "Per-purpose presence_penalty for the live voice guide",
+            "title": "Purpose Voice Guide Presence Penalty",
+            "type": "string"
+          },
+          "purpose_voice_guide_frequency_penalty": {
+            "default": "",
+            "description": "Per-purpose frequency_penalty for the live voice guide",
+            "title": "Purpose Voice Guide Frequency Penalty",
             "type": "string"
           },
           "purpose_conversational_temperature": {
@@ -17054,7 +17090,7 @@
     },
     {
       "name": "save_voice_costs",
-      "description": "Save the per-action voice costs (STT transcription + TTS spoken reply) to the billing config.",
+      "description": "Save the minimum per-call voice charges (STT/TTS floors) to the billing config. Actual billing is provider cost x system markup, with these values as the floor.",
       "action_type": "write",
       "chain_callable": true,
       "effects": [
@@ -17064,14 +17100,14 @@
       "params_schema": {
         "properties": {
           "stt": {
-            "description": "Credits charged per voice transcription (STT)",
+            "description": "Minimum credits charged per voice transcription (STT floor)",
             "maximum": 1000000,
             "minimum": 0,
             "title": "Stt",
             "type": "integer"
           },
           "speak": {
-            "description": "Credits charged per spoken reply synthesis (TTS)",
+            "description": "Minimum credits charged per spoken reply synthesis (TTS floor)",
             "maximum": 1000000,
             "minimum": 0,
             "title": "Speak",
@@ -17104,7 +17140,7 @@
     },
     {
       "name": "save_voice_provider",
-      "description": "Save the provider of one voice function (speech to text, text to speech, or the spoken-form model): its format (OpenAI-compatible or Gemini), base URL, model and - for text to speech - voices and style. The API key is not set here: it is the secret voice_api_key in this extension's Secrets.",
+      "description": "Save the provider of one voice function (speech to text, text to speech, or the spoken-form model): its format (OpenAI-compatible or Gemini), base URL, model, live STT streaming settings, and - for text to speech - voices and style. The API key is not set here: it is the secret voice_api_key in this extension's Secrets.",
       "action_type": "write",
       "chain_callable": true,
       "effects": [
@@ -17156,6 +17192,28 @@
             "description": "A model id typed by hand; overrides 'model' when given",
             "title": "Custom Model",
             "type": "string"
+          },
+          "streaming_mode": {
+            "default": "",
+            "description": "stt only: live streaming transcription mode ('auto', 'native', 'chunked', or 'off')",
+            "pattern": "^(|auto|native|chunked|off)$",
+            "title": "Streaming Mode",
+            "type": "string"
+          },
+          "chunk_ms": {
+            "anyOf": [
+              {
+                "maximum": 5000,
+                "minimum": 300,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "stt only: audio chunk duration in ms for chunked live transcription (300..5000, default 1000)",
+            "title": "Chunk Ms"
           },
           "voices": {
             "description": "tts only: the voices users may choose. Empty = the format's own list",
