@@ -1,8 +1,8 @@
 {
   "manifest_schema_version": 3,
-  "sdk_version": "6.18.2",
+  "sdk_version": "5.9.16",
   "app_id": "admin",
-  "version": "5.30.3",
+  "version": "5.30.4",
   "name": "Admin",
   "description": "Administrative control plane — manage users, roles, RBAC scopes, billing limits, payment plans, extension installs, LLM model configuration, and tenant-wide settings.",
   "icon": "icon.svg",
@@ -13813,7 +13813,7 @@
     },
     {
       "name": "save_llm_config",
-      "description": "Save LLM provider/model config to Redis Config Store.",
+      "description": "Save LLM provider/model config via Auth Gateway (unified_config SSOT).",
       "action_type": "write",
       "chain_callable": true,
       "effects": [
@@ -15945,6 +15945,36 @@
             "default": null,
             "description": "Provider's price of CACHED input per 1k tokens, USD (most providers: one tenth of the input price). Omit to keep the row's current value; null clears it.",
             "title": "Cached Input Cost Per 1K"
+          },
+          "cache_write_5m_per_1k": {
+            "anyOf": [
+              {
+                "maximum": 1000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Provider's price of input WRITTEN to its 5-minute cache, per 1k tokens, USD.",
+            "title": "Cache Write 5M Per 1K"
+          },
+          "cache_write_1h_per_1k": {
+            "anyOf": [
+              {
+                "maximum": 1000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Provider's price of input WRITTEN to its 1-hour cache, per 1k tokens, USD.",
+            "title": "Cache Write 1H Per 1K"
           }
         },
         "required": [
@@ -25967,9 +25997,7 @@
       "tree": {},
       "icon": "KeyRound",
       "refresh": "manual",
-      "center_overlay": false,
-      "stale_while_revalidate": true,
-      "cache_ttl": 60
+      "center_overlay": false
     },
     {
       "panel_id": "sidebar",
@@ -25978,9 +26006,7 @@
       "tree": {},
       "icon": "Shield",
       "refresh": "manual",
-      "center_overlay": false,
-      "stale_while_revalidate": true,
-      "cache_ttl": 60
+      "center_overlay": false
     },
     {
       "panel_id": "tools",
@@ -25989,9 +26015,7 @@
       "tree": {},
       "icon": "LayoutDashboard",
       "refresh": "manual",
-      "center_overlay": true,
-      "stale_while_revalidate": true,
-      "cache_ttl": 60
+      "center_overlay": true
     }
   ]
 }

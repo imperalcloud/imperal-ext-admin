@@ -63,7 +63,20 @@ class SaveLlmModelRateParams(BaseModel):
                      "keep the row's current value; null clears it."),
     )
 
-    @field_validator("cached_input_cost_per_1k", mode="before")
+    # Billing spec 2026-12-11 (B.2): the provider's price of input WRITTEN to its
+    # cache (Anthropic: 5 min x1.25, 1 h x2 of input). Left out = the row keeps
+    # what it has; empty/null = a cache write is priced as fresh input.
+    cache_write_5m_per_1k: Optional[float] = Field(
+        default=None, ge=0, le=1000,
+        description="Provider's price of input WRITTEN to its 5-minute cache, per 1k tokens, USD.",
+    )
+    cache_write_1h_per_1k: Optional[float] = Field(
+        default=None, ge=0, le=1000,
+        description="Provider's price of input WRITTEN to its 1-hour cache, per 1k tokens, USD.",
+    )
+
+    @field_validator("cached_input_cost_per_1k", "cache_write_5m_per_1k", "cache_write_1h_per_1k",
+                     mode="before")
     @classmethod
     def _blank_is_none(cls, v):
         # the panel form sends an emptied field as "" -- that is "no cached price"
@@ -113,6 +126,9 @@ async def fn_save_llm_model_rate(ctx, params: SaveLlmModelRateParams) -> ActionR
                 "never charges more for cached input than for new input"
             )
         body["cached_input_cost_per_1k"] = params.cached_input_cost_per_1k
+    for _w in ("cache_write_5m_per_1k", "cache_write_1h_per_1k"):
+        if _w in params.model_fields_set:
+            body[_w] = getattr(params, _w)
     try:
         async with shared_http(timeout=5.0) as client:
             resp = await client.put(

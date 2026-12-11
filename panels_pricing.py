@@ -96,6 +96,12 @@ async def build_pricing(ctx, **kwargs):
             "cached_input_cost_per_1k": (
                 "" if edit_row.get("cached_input_cost_per_1k") is None
                 else float(edit_row["cached_input_cost_per_1k"])),
+            "cache_write_5m_per_1k": (
+                "" if edit_row.get("cache_write_5m_per_1k") is None
+                else float(edit_row["cache_write_5m_per_1k"])),
+            "cache_write_1h_per_1k": (
+                "" if edit_row.get("cache_write_1h_per_1k") is None
+                else float(edit_row["cache_write_1h_per_1k"])),
             "is_available": bool(edit_row.get("is_available", True)),
         },
         children=[
@@ -140,6 +146,25 @@ async def build_pricing(ctx, **kwargs):
                     ui.Input(
                         param_name="cached_input_cost_per_1k",
                         placeholder="e.g. 0.0003  (usually one tenth of input)",
+                    ),
+                    ui.Text(
+                        "Cache WRITE cost per 1k tokens, 5-minute cache (USD) - "
+                        "what the provider charges to store input in its cache "
+                        "(Anthropic: 1.25 x input). Empty = priced as input.",
+                        variant="caption",
+                    ),
+                    ui.Input(
+                        param_name="cache_write_5m_per_1k",
+                        placeholder="e.g. 0.00375  (Anthropic: input x 1.25)",
+                    ),
+                    ui.Text(
+                        "Cache WRITE cost per 1k tokens, 1-hour cache (USD) - "
+                        "(Anthropic: 2 x input). Empty = priced as input.",
+                        variant="caption",
+                    ),
+                    ui.Input(
+                        param_name="cache_write_1h_per_1k",
+                        placeholder="e.g. 0.006  (Anthropic: input x 2)",
                     ),
                     ui.Text(
                         "Output cost per 1k tokens (USD)", variant="caption",
