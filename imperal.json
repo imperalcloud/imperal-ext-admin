@@ -2,7 +2,7 @@
   "manifest_schema_version": 3,
   "sdk_version": "5.9.16",
   "app_id": "admin",
-  "version": "5.30.4",
+  "version": "5.30.5",
   "name": "Admin",
   "description": "Administrative control plane — manage users, roles, RBAC scopes, billing limits, payment plans, extension installs, LLM model configuration, and tenant-wide settings.",
   "icon": "icon.svg",
@@ -15975,6 +15975,36 @@
             "default": null,
             "description": "Provider's price of input WRITTEN to its 1-hour cache, per 1k tokens, USD.",
             "title": "Cache Write 1H Per 1K"
+          },
+          "input_cost_min_per_1k": {
+            "anyOf": [
+              {
+                "maximum": 1000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Lowest input price per 1k tokens seen among the model's providers, USD.",
+            "title": "Input Cost Min Per 1K"
+          },
+          "output_cost_min_per_1k": {
+            "anyOf": [
+              {
+                "maximum": 1000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Lowest output price per 1k tokens seen among the model's providers, USD.",
+            "title": "Output Cost Min Per 1K"
           }
         },
         "required": [

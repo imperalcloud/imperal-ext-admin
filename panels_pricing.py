@@ -102,6 +102,12 @@ async def build_pricing(ctx, **kwargs):
             "cache_write_1h_per_1k": (
                 "" if edit_row.get("cache_write_1h_per_1k") is None
                 else float(edit_row["cache_write_1h_per_1k"])),
+            "input_cost_min_per_1k": (
+                "" if edit_row.get("input_cost_min_per_1k") is None
+                else float(edit_row["input_cost_min_per_1k"])),
+            "output_cost_min_per_1k": (
+                "" if edit_row.get("output_cost_min_per_1k") is None
+                else float(edit_row["output_cost_min_per_1k"])),
             "is_available": bool(edit_row.get("is_available", True)),
         },
         children=[
@@ -131,11 +137,23 @@ async def build_pricing(ctx, **kwargs):
                         options=_TIER_OPTIONS, param_name="tier",
                     ),
                     ui.Text(
-                        "Input cost per 1k tokens (USD)", variant="caption",
+                        "Input cost per 1k tokens (USD) - the HIGHEST price "
+                        "among the model's providers. Calls the provider "
+                        "reports no cost for are charged by it.",
+                        variant="caption",
                     ),
                     ui.Input(
                         param_name="input_cost_per_1k",
                         placeholder="e.g. 0.003  (= $3 per 1M)",
+                    ),
+                    ui.Text(
+                        "Lowest input cost per 1k tokens (USD) - the low end of "
+                        "the range. Empty = a fixed price.",
+                        variant="caption",
+                    ),
+                    ui.Input(
+                        param_name="input_cost_min_per_1k",
+                        placeholder="e.g. 0.00025",
                     ),
                     ui.Text(
                         "Cached input cost per 1k tokens (USD) — the provider's "
@@ -167,11 +185,22 @@ async def build_pricing(ctx, **kwargs):
                         placeholder="e.g. 0.006  (Anthropic: input x 2)",
                     ),
                     ui.Text(
-                        "Output cost per 1k tokens (USD)", variant="caption",
+                        "Output cost per 1k tokens (USD) - the HIGHEST price "
+                        "among the model's providers.",
+                        variant="caption",
                     ),
                     ui.Input(
                         param_name="output_cost_per_1k",
                         placeholder="e.g. 0.015  (= $15 per 1M)",
+                    ),
+                    ui.Text(
+                        "Lowest output cost per 1k tokens (USD) - the low end of "
+                        "the range. Empty = a fixed price.",
+                        variant="caption",
+                    ),
+                    ui.Input(
+                        param_name="output_cost_min_per_1k",
+                        placeholder="e.g. 0.0081",
                     ),
                     ui.Toggle(label="Available", param_name="is_available"),
                 ],

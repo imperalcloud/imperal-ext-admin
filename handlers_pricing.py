@@ -75,8 +75,21 @@ class SaveLlmModelRateParams(BaseModel):
         description="Provider's price of input WRITTEN to its 1-hour cache, per 1k tokens, USD.",
     )
 
+    # Owner 2026-12-12: prices float between upstreams. input/output_cost_per_1k
+    # are the HIGH end of the range; these are the LOW end. A call is charged the
+    # provider's reported cost x markup; the range prices calls with no report
+    # (by the high end) and flags a report outside it. Empty = a fixed price.
+    input_cost_min_per_1k: Optional[float] = Field(
+        default=None, ge=0, le=1000,
+        description="Lowest input price per 1k tokens seen among the model's providers, USD.",
+    )
+    output_cost_min_per_1k: Optional[float] = Field(
+        default=None, ge=0, le=1000,
+        description="Lowest output price per 1k tokens seen among the model's providers, USD.",
+    )
+
     @field_validator("cached_input_cost_per_1k", "cache_write_5m_per_1k", "cache_write_1h_per_1k",
-                     mode="before")
+                     "input_cost_min_per_1k", "output_cost_min_per_1k", mode="before")
     @classmethod
     def _blank_is_none(cls, v):
         # the panel form sends an emptied field as "" -- that is "no cached price"
@@ -126,7 +139,15 @@ async def fn_save_llm_model_rate(ctx, params: SaveLlmModelRateParams) -> ActionR
                 "never charges more for cached input than for new input"
             )
         body["cached_input_cost_per_1k"] = params.cached_input_cost_per_1k
-    for _w in ("cache_write_5m_per_1k", "cache_write_1h_per_1k"):
+    for _lo, _hi in (("input_cost_min_per_1k", "input_cost_per_1k"),
+                     ("output_cost_min_per_1k", "output_cost_per_1k")):
+        if getattr(params, _lo) is not None and getattr(params, _lo) > getattr(params, _hi):
+            return ActionResult.error(
+                f"{_lo} is above {_hi} -- the low end of the price range "
+                "cannot be above the high end"
+            )
+    for _w in ("cache_write_5m_per_1k", "cache_write_1h_per_1k",
+               "input_cost_min_per_1k", "output_cost_min_per_1k"):
         if _w in params.model_fields_set:
             body[_w] = getattr(params, _w)
     try:

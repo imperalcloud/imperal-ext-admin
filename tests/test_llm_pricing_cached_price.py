@@ -73,3 +73,23 @@ def test_prices_are_shown_per_million_without_rounding_small_ones_away():
     assert panels_pricing._per_million(0.000825) == "$0.825"
     assert panels_pricing._per_million(None) == "—"
     assert panels_pricing._per_million(0) == "$0"
+
+
+# Owner 2026-12-12: prices float between upstreams -- the row states the low end
+# of its range next to the high end (input/output_cost_per_1k).
+def test_the_low_end_of_the_range_is_sent(monkeypatch):
+    _, body = _save(monkeypatch, input_cost_min_per_1k="0.0002", output_cost_min_per_1k=0.001)
+    assert body["input_cost_min_per_1k"] == pytest.approx(0.0002)
+    assert body["output_cost_min_per_1k"] == pytest.approx(0.001)
+
+
+def test_an_omitted_low_end_is_not_sent_and_an_emptied_one_clears_it(monkeypatch):
+    _, body = _save(monkeypatch)
+    assert "input_cost_min_per_1k" not in body
+    _, body = _save(monkeypatch, output_cost_min_per_1k="")
+    assert body["output_cost_min_per_1k"] is None
+
+
+def test_a_low_end_above_the_high_end_is_refused(monkeypatch):
+    res, body = _save(monkeypatch, input_cost_min_per_1k=0.5)
+    assert body is None and "above" in str(getattr(res, "error", res))
