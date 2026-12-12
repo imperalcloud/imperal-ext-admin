@@ -62,9 +62,36 @@ def _unread(title: str, path: str) -> object:
                     type="warning")
 
 
+TENANT_PATH = "/v1/admin/tenant-defaults?tenant_id=default"
+LIMIT_SCOPES = (("turn", "One turn"), ("task", "One task (a session or marathon)"), ("day", "One UTC day"))
+
+
+def _ceiling_form(tenant: dict) -> object:
+    """The owner's spend limit ceiling (billing spec I.2, owner 2026-12-12: no limit by default)."""
+    settings = tenant.get("settings") if isinstance(tenant, dict) else None
+    if not isinstance(settings, dict):
+        return _unread("Spend limit ceiling", TENANT_PATH)
+    c = settings.get("spend_limits_ceiling") or {}
+    return ui.Form(
+        action="set_spend_limit_ceiling",
+        submit_label="Save Spend Ceiling",
+        defaults={s: ("" if c.get(s) is None else int(c[s])) for s, _ in LIMIT_SCOPES},
+        children=[
+            ui.Section(title="Ceiling on what users may spend (credits)", children=[
+                ui.Text("No limit by default. A user may set lower limits of their own; the lower one is in force. "
+                        "At 50% and 80% the user is warned; at 100% the work pauses and asks them. Empty = no "
+                        "ceiling for that scope. Counts model calls (extension actions are not counted yet).",
+                        variant="caption"),
+            ] + [x for s, label in LIMIT_SCOPES for x in (
+                ui.Text(label, variant="caption"),
+                ui.Input(param_name=s, placeholder="credits, empty = no ceiling"))]),
+        ],
+    )
+
+
 async def build_system_pricing(ctx, **kwargs):
-    fees, rate, cats, coding = await asyncio.gather(
-        _get(FEES_PATH), _get(RATE_PATH), _get(CATS_PATH), _get(CODING_PATH))
+    fees, rate, cats, coding, tenant = await asyncio.gather(
+        _get(FEES_PATH), _get(RATE_PATH), _get(CATS_PATH), _get(CODING_PATH), _get(TENANT_PATH))
 
     fees_form = ui.Form(
         action="save_platform_fees",
@@ -160,4 +187,5 @@ async def build_system_pricing(ctx, **kwargs):
         ui.Card(title="Default Function Prices (base fee — dev revenue-shared)", content=cats_form),
         ui.Card(title="Credit Rate", content=rate_form),
         ui.Card(title="Coding Agent Pricing (webbee-code terminal)", content=coding_form),
+        ui.Card(title="Spend Limit Ceiling (for everyone)", content=_ceiling_form(tenant)),
     ], direction="v", gap=2)

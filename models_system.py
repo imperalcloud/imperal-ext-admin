@@ -173,6 +173,24 @@ class ProactivityResponse(sdl.Entity):
         return data
 
 
+class SpendLimitsResponse(sdl.Entity):
+    """set_spend_limit_ceiling / get_spend_limit_ceiling return shape -- the owner's ceiling on what one turn, one
+    task and one UTC day may spend, in credits (None = no ceiling for that scope; billing spec I.2, 2026-12-12)."""
+    tenant_id: str = ""
+    turn: Optional[int] = None
+    task: Optional[int] = None
+    day: Optional[int] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _sdl_canon(cls, data):
+        if isinstance(data, dict):
+            data.setdefault("id", data.get("tenant_id") or "")
+            data.setdefault("title", f"spend limit ceiling · {data.get('tenant_id') or ''}")
+            data.setdefault("kind", "spend_limits")
+        return data
+
+
 class TaskLimitResponse(sdl.Entity):
     """get_task_limit return shape — a single role task-limit entity."""
     role: str

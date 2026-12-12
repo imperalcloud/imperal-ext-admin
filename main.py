@@ -29,6 +29,7 @@ import handlers_llm            # noqa: F401
 import handlers_pricing        # noqa: F401  # Sprint 4 LLM rate CRUD
 import panels_pricing          # noqa: F401  # Sprint 4 LLM Pricing panel
 import handlers_system_pricing  # noqa: F401  # System Pricing: fee + credit-rate write handlers
+import handlers_spend_limits    # noqa: F401  # the owner's spend limit ceiling (billing spec I.2, 2026-12-12)
 import panels_system_pricing    # noqa: F401  # System Pricing panel
 import handlers_voice          # noqa: F401  # Voice: pricing/master/role-access handlers
 import panels_voice            # noqa: F401  # Voice panel
