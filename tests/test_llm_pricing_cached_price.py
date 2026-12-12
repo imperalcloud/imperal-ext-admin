@@ -99,3 +99,16 @@ def test_the_table_shows_a_range_and_every_cache_price():
     assert panels_pricing._range(None, 0.0046) == panels_pricing._per_million(0.0046)
     assert panels_pricing._range(0.0046, 0.0046) == panels_pricing._per_million(0.0046)
     assert panels_pricing._range(0.00025, 0.0046) == "$0.25 – $4.6"
+
+
+def test_the_spend_card_shows_recorded_calls_dearest_first_and_nothing_invented():
+    rows = panels_pricing._spend_rows({"items": [
+        {"key": "cheap", "calls": 10, "fresh_in": 1000, "cache_read": 3000, "cache_write": 0, "out": 500,
+         "cost_usd": 0.01, "credits": 14},
+        {"key": "dear", "calls": 2, "fresh_in": 2000, "cache_read": 0, "cache_write": 0, "out": 100,
+         "cost_usd": 0.5, "credits": 700}]})
+    assert [r["model"] for r in rows] == ["dear", "cheap"]
+    assert rows[1]["cache"] == "75%" and rows[1]["per_call"] == "$0.00100" and rows[0]["credits"] == "700"
+    assert panels_pricing._spend_rows(None) == []
+    import inspect
+    assert "claude-3-7-sonnet" not in inspect.getsource(panels_pricing)

@@ -53,6 +53,48 @@ def _per_million(per_1k) -> str:
     return f"${float(per_1k) * 1000:.4f}".rstrip("0").rstrip(".")
 
 
+async def _fetch_usage(days: int = 7) -> dict | None:
+    """The gateway's recorded model calls grouped by model; None = not readable."""
+    if not AUTH_GW or not AUTH_SERVICE_TOKEN:
+        return None
+    url = (f"{AUTH_GW.rstrip('/')}/v1/internal/billing/llm-usage"
+           f"?days={int(days)}&group_by=model")
+    try:
+        async with shared_http(timeout=5.0) as client:
+            resp = await client.get(
+                url, headers={"X-Service-Token": str(AUTH_SERVICE_TOKEN)},
+            )
+        if resp.status_code != 200:
+            log.warning("_fetch_usage: status=%s", resp.status_code)
+            return None
+        return resp.json()
+    except Exception as e:
+        log.warning("_fetch_usage HTTP error: %s: %s", type(e).__name__, e)
+        return None
+
+
+def _spend_rows(usage: dict | None) -> list[dict]:
+    """One table row per model, dearest first; plain strings only (DataTable)."""
+    rows = []
+    for it in sorted((usage or {}).get("items") or [],
+                     key=lambda i: -float(i.get("cost_usd") or 0)):
+        calls = int(it.get("calls") or 0)
+        fresh, cread = int(it.get("fresh_in") or 0), int(it.get("cache_read") or 0)
+        cwrite, out = int(it.get("cache_write") or 0), int(it.get("out") or 0)
+        cost = float(it.get("cost_usd") or 0)
+        all_in = fresh + cread + cwrite
+        rows.append({
+            "model": it.get("key") or "(none)",
+            "calls": str(calls),
+            "cost": f"${cost:.4f}",
+            "per_call": f"${cost / calls:.5f}" if calls else "—",
+            "credits": str(int(it.get("credits") or 0)),
+            "tokens": f"{(fresh + cwrite) / 1000:.1f} / {cread / 1000:.1f} / {out / 1000:.1f}",
+            "cache": f"{100 * cread / all_in:.0f}%" if all_in else "—",
+        })
+    return rows
+
+
 def _range(low_per_1k, high_per_1k) -> str:
     """A price range per 1M tokens: "low – high", or the one price when the row
     states no low end (owner 2026-12-12: prices float between upstreams)."""
@@ -256,35 +298,42 @@ async def build_pricing(ctx, **kwargs):
         ))
         edit_actions = ui.Stack(direction="h", gap=2, children=_buttons)
 
-    finops_rows = [
-        {"provider": "Anthropic", "model": "claude-3-7-sonnet", "tier": "Reasoning / SOTA", "cost_in": "$3.00 / 1M", "cost_out": "$15.00 / 1M", "lat": "1.2s"},
-        {"provider": "OpenAI", "model": "gpt-4o", "tier": "General Balanced", "cost_in": "$2.50 / 1M", "cost_out": "$10.00 / 1M", "lat": "0.9s"},
-        {"provider": "Google", "model": "gemini-2.5-flash", "tier": "Fast Economy", "cost_in": "$0.15 / 1M", "cost_out": "$0.60 / 1M", "lat": "0.4s"},
-        {"provider": "DeepSeek", "model": "deepseek-chat-v3", "tier": "Ultra-Low Cost", "cost_in": "$0.14 / 1M", "cost_out": "$0.28 / 1M", "lat": "0.7s"},
-        {"provider": "Local vLLM", "model": "qwen2.5-coder-32b", "tier": "Sovereign / On-Prem", "cost_in": "$0.00", "cost_out": "$0.00", "lat": "0.5s"},
-    ]
+    # Owner 2026-12-12: the spend card shows the recorded model calls (the rows
+    # the money moved by), never sample figures. Latency is not recorded per
+    # call, so it is not shown.
+    usage = await _fetch_usage(days=7)
+    spend_rows = _spend_rows(usage)
+    total = (usage or {}).get("total") or {}
+    spend_text = (
+        "Every model call of the last 7 days as the gateway recorded and "
+        "charged it, dearest first. Cache share = tokens read from the "
+        "provider's cache / all input tokens."
+        if usage is not None else
+        "The gateway's call records could not be read now -- no figures "
+        "are shown rather than guessed ones.")
 
     return ui.Stack(children=[
         ui.Header("LLM Pricing & Rate Governance", level=3),
         ui.Card(
-            title="FinOps: Neural Provider Efficiency Matrix (Cost vs Latency)",
+            title=("Model spend, last 7 days" + (
+                f" -- {int(total.get('calls', 0))} calls, "
+                f"${float(total.get('cost_usd', 0)):.2f} provider cost, "
+                f"{int(total.get('credits', 0))} credits charged"
+                if usage is not None else "")),
             content=ui.Stack(direction="v", gap=2, children=[
-                ui.Text(
-                    "Comparative operational cost, tier ranking, and p95 token dispatch latency across inference engines.",
-                    variant="caption",
-                ),
-                ui.DataTable(
+                ui.Text(spend_text, variant="caption"),
+            ] + ([ui.DataTable(
                     columns=[
-                        ui.DataColumn(key="provider", label="Provider", width=120),
-                        ui.DataColumn(key="model", label="Model Slug", width=200),
-                        ui.DataColumn(key="tier", label="Classification", width=160),
-                        ui.DataColumn(key="cost_in", label="Input / 1M", width=120),
-                        ui.DataColumn(key="cost_out", label="Output / 1M", width=120),
-                        ui.DataColumn(key="lat", label="p95 Latency", width=110),
+                        ui.DataColumn(key="model", label="Model", width=260),
+                        ui.DataColumn(key="calls", label="Calls", width=80),
+                        ui.DataColumn(key="cost", label="Provider cost $", width=120),
+                        ui.DataColumn(key="per_call", label="$ / call", width=100),
+                        ui.DataColumn(key="credits", label="Credits", width=100),
+                        ui.DataColumn(key="tokens", label="In / cache / out (k)", width=170),
+                        ui.DataColumn(key="cache", label="Cache share", width=100),
                     ],
-                    rows=finops_rows,
-                ),
-            ]),
+                    rows=spend_rows,
+                )] if spend_rows else [])),
         ),
         ui.Card(
             title=f"LLM Model Rates ({len(rates)} total)",
