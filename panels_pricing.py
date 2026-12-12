@@ -53,6 +53,14 @@ def _per_million(per_1k) -> str:
     return f"${float(per_1k) * 1000:.4f}".rstrip("0").rstrip(".")
 
 
+def _range(low_per_1k, high_per_1k) -> str:
+    """A price range per 1M tokens: "low – high", or the one price when the row
+    states no low end (owner 2026-12-12: prices float between upstreams)."""
+    if low_per_1k is None or high_per_1k is None or float(low_per_1k) == float(high_per_1k):
+        return _per_million(high_per_1k)
+    return f"{_per_million(low_per_1k)} – {_per_million(high_per_1k)}"
+
+
 async def build_pricing(ctx, **kwargs):
     """LLM Pricing: DataTable of rates + Form to add/edit a rate.
 
@@ -70,9 +78,11 @@ async def build_pricing(ctx, **kwargs):
         rows.append({
             "id": model_id,
             "tier": r.get("tier", ""),
-            "input": _per_million(r.get("input_cost_per_1k", 0)),
+            "input": _range(r.get("input_cost_min_per_1k"), r.get("input_cost_per_1k", 0)),
             "cached": _per_million(r.get("cached_input_cost_per_1k")),
-            "output": _per_million(r.get("output_cost_per_1k", 0)),
+            "write_5m": _per_million(r.get("cache_write_5m_per_1k")),
+            "write_1h": _per_million(r.get("cache_write_1h_per_1k")),
+            "output": _range(r.get("output_cost_min_per_1k"), r.get("output_cost_per_1k", 0)),
             "available": "Yes" if r.get("is_available", True)
                          else "No (disabled)",
         })
@@ -283,9 +293,11 @@ async def build_pricing(ctx, **kwargs):
                     columns=[
                         ui.DataColumn(key="id", label="Model ID", width=280),
                         ui.DataColumn(key="tier", label="Tier", width=110),
-                        ui.DataColumn(key="input", label="Input $/1M", width=110),
-                        ui.DataColumn(key="cached", label="Cached in $/1M", width=130),
-                        ui.DataColumn(key="output", label="Output $/1M", width=110),
+                        ui.DataColumn(key="input", label="Input $/1M (min – max)", width=170),
+                        ui.DataColumn(key="cached", label="Cache read $/1M", width=130),
+                        ui.DataColumn(key="write_5m", label="Cache write 5m $/1M", width=150),
+                        ui.DataColumn(key="write_1h", label="Cache write 1h $/1M", width=150),
+                        ui.DataColumn(key="output", label="Output $/1M (min – max)", width=170),
                         ui.DataColumn(key="available", label="Available", width=130),
                     ],
                     rows=rows,
@@ -294,11 +306,14 @@ async def build_pricing(ctx, **kwargs):
                 ui.Text(
                     "These rates are the provider's own prices (shown per 1M "
                     "tokens; entered per 1k below) and set the model's TIER. "
-                    "A Webbee Code turn is charged its real provider cost — "
-                    "fresh input, cached input and output each at its price — "
-                    "times the coding markup (System Pricing). Per-action "
+                    "A model call is charged the cost its provider reports "
+                    "times the markup (System Pricing); a call with no "
+                    "reported cost is priced here term by term (fresh input, "
+                    "cache read, cache write, output) at the HIGH end. A "
+                    "reported cost outside min – max is flagged. Per-action "
                     "platform fees are per tier, also in System Pricing. "
-                    "Click a row to edit it.",
+                    "— = not stated (cache read: no discount; cache write: "
+                    "priced as input). Click a row to edit it.",
                     variant="caption",
                 ),
             ]),

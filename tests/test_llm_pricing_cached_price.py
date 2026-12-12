@@ -93,3 +93,9 @@ def test_an_omitted_low_end_is_not_sent_and_an_emptied_one_clears_it(monkeypatch
 def test_a_low_end_above_the_high_end_is_refused(monkeypatch):
     res, body = _save(monkeypatch, input_cost_min_per_1k=0.5)
     assert body is None and "above" in str(getattr(res, "error", res))
+
+
+def test_the_table_shows_a_range_and_every_cache_price():
+    assert panels_pricing._range(None, 0.0046) == panels_pricing._per_million(0.0046)
+    assert panels_pricing._range(0.0046, 0.0046) == panels_pricing._per_million(0.0046)
+    assert panels_pricing._range(0.00025, 0.0046) == "$0.25 – $4.6"
