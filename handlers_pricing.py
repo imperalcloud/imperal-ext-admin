@@ -88,6 +88,13 @@ class SaveLlmModelRateParams(BaseModel):
         description="Lowest output price per 1k tokens seen among the model's providers, USD.",
     )
 
+    # Billing spec F (master 2026-12-12, option 2): save although the provider did not answer the golden probe;
+    # the gateway then marks the row unverified. A mismatch with the provider is never saved, tick or not.
+    skip_paid_probe: bool = Field(
+        default=False,
+        description="Save without the paid golden probe -- only when the provider does not answer it.",
+    )
+
     @field_validator("cached_input_cost_per_1k", "cache_write_5m_per_1k", "cache_write_1h_per_1k",
                      "input_cost_min_per_1k", "output_cost_min_per_1k", mode="before")
     @classmethod
@@ -104,6 +111,20 @@ class DeleteLlmModelRateParams(BaseModel):
 class HardDeleteLlmModelRateParams(BaseModel):
     """Permanently delete a model rate row — no soft-delete fallback."""
     model_id: str = Field(..., min_length=1)
+
+
+def _refusal_text(resp) -> str:
+    """The gateway's refusal in words: the golden probe's own message (billing spec F) when it sent one, else the
+    status and the start of the body."""
+    try:
+        detail = resp.json().get("detail")
+    except Exception:
+        detail = None
+    if isinstance(detail, dict) and detail.get("message"):
+        return str(detail["message"])
+    if isinstance(detail, str) and detail:
+        return f"upsert refused: {detail}"
+    return f"upsert failed: status={resp.status_code} body={(resp.text or '')[:200]}"
 
 
 # SDL: save/delete_llm_model_rate return a receipt whose runtime keys are
@@ -150,6 +171,8 @@ async def fn_save_llm_model_rate(ctx, params: SaveLlmModelRateParams) -> ActionR
                "input_cost_min_per_1k", "output_cost_min_per_1k"):
         if _w in params.model_fields_set:
             body[_w] = getattr(params, _w)
+    if params.skip_paid_probe:
+        body["skip_paid_probe"] = True
     try:
         async with shared_http(timeout=5.0) as client:
             resp = await client.put(
@@ -161,9 +184,7 @@ async def fn_save_llm_model_rate(ctx, params: SaveLlmModelRateParams) -> ActionR
         return ActionResult.error(f"upsert HTTP error: {type(e).__name__}: {e}")
 
     if resp.status_code != 200:
-        return ActionResult.error(
-            f"upsert failed: status={resp.status_code} body={resp.text[:200]}"
-        )
+        return ActionResult.error(_refusal_text(resp))
 
     action = "saved"
     try:

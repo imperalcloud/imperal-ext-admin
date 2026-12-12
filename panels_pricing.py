@@ -194,6 +194,18 @@ def _spend_nav(group_by: str, days: int):
     ])
 
 
+def _probe_cell(r: dict) -> str:
+    """Billing spec F: the row's golden probe as one table cell -- passed, unverified with the provider's words and
+    the time, or never probed (rows saved before the probe existed)."""
+    status = r.get("probe_status")
+    when = str(r.get("probe_at") or "")[:16].replace("T", " ")
+    if status == "passed":
+        return f"Passed {when}".strip()
+    if status == "unverified":
+        return f"UNVERIFIED {when}: {r.get('probe_reason') or 'the provider did not answer'}".strip()
+    return "—"
+
+
 def _range(low_per_1k, high_per_1k) -> str:
     """A price range per 1M tokens: "low – high", or the one price when the row
     states no low end (owner 2026-12-12: prices float between upstreams)."""
@@ -226,6 +238,7 @@ async def build_pricing(ctx, **kwargs):
             "output": _range(r.get("output_cost_min_per_1k"), r.get("output_cost_per_1k", 0)),
             "available": "Yes" if r.get("is_available", True)
                          else "No (disabled)",
+            "probe": _probe_cell(r),
         })
 
     # Row click (payouts pattern) OR explicit edit_id -> edit mode.
@@ -260,6 +273,7 @@ async def build_pricing(ctx, **kwargs):
                 "" if edit_row.get("output_cost_min_per_1k") is None
                 else float(edit_row["output_cost_min_per_1k"])),
             "is_available": bool(edit_row.get("is_available", True)),
+            "skip_paid_probe": False,
         },
         children=[
             ui.Section(
@@ -354,6 +368,17 @@ async def build_pricing(ctx, **kwargs):
                         placeholder="e.g. 0.0081",
                     ),
                     ui.Toggle(label="Available", param_name="is_available"),
+                    ui.Text(
+                        "Saving runs the golden probe: the provider's listed "
+                        "prices and three small calls (one cold, two warm) "
+                        "against this row. A mismatch is never saved. Only "
+                        "when the provider does not answer (no credit, "
+                        "network) may the row be saved without it -- marked "
+                        "UNVERIFIED and probed again every hour.",
+                        variant="caption",
+                    ),
+                    ui.Toggle(label="Save without the paid probe (provider not answering)",
+                              param_name="skip_paid_probe"),
                 ],
             ),
         ],
@@ -464,6 +489,7 @@ async def build_pricing(ctx, **kwargs):
                         ui.DataColumn(key="write_1h", label="Cache write 1h $/1M", width=150),
                         ui.DataColumn(key="output", label="Output $/1M (min – max)", width=170),
                         ui.DataColumn(key="available", label="Available", width=130),
+                        ui.DataColumn(key="probe", label="Golden probe", width=260),
                     ],
                     rows=rows,
                     on_row_click=ui.Call("__panel__tools", section="pricing"),
