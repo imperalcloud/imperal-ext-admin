@@ -65,6 +65,33 @@ class EmailTemplatesResponse(sdl.EntityList[EmailTemplateRecord]):
     pass
 
 
+class EmailRoutingRecord(sdl.Entity):
+    """Who receives one event's letters -- GET /v1/internal/email/routing, PUT /v1/internal/email/routing/{case}:
+    the customer, a team copy to every admin, a team copy to listed addresses."""
+    case: Optional[str] = None
+    description: Optional[str] = None
+    customer: Optional[bool] = None
+    admins: Optional[bool] = None
+    emails: Optional[list] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _c(cls, d):
+        if isinstance(d, dict):
+            rule = d.pop("rule", None)
+            if isinstance(rule, dict):
+                for k in ("customer", "admins", "emails"):
+                    d.setdefault(k, rule.get(k))
+            d["id"] = d.get("case") or ""
+            d.setdefault("title", d.get("case") or "")
+            d.setdefault("kind", "email_routing")
+        return d
+
+
+class EmailRoutingResponse(sdl.EntityList[EmailRoutingRecord]):
+    pass
+
+
 class EmailTemplateFull(sdl.Entity):
     """Full editable template for ONE case — GET /v1/internal/email/templates/{case}.
     RAW override fields (empty = no override) + the built-in default preview."""

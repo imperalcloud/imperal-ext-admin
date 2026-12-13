@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from app import chat, ActionResult, EmptyParams, _gw_request, _user_id, _verify_write_reflected, _aslist
 from models_email import (
     EmailLogResponse, EmailTemplatesResponse, EmailTemplateFull,
-    EmailTemplateSaved, EmailTestResult,
+    EmailTemplateSaved, EmailTestResult, EmailRoutingRecord, EmailRoutingResponse,
 )
 
 
@@ -28,7 +28,27 @@ class _LogQuery(BaseModel):
 
 
 class _CaseParam(BaseModel):
-    case: str = Field(description="Email case key, e.g. plan_activated, renewal_failed, expiry_reminder.")
+    case: str = Field(description="Email template key: the case (plan_activated, renewal_failed, ...), optionally "
+                                  "with the team copy (:team) and a language (@ru, @de, any language code), e.g. "
+                                  "plan_activated:team@ru.")
+
+
+class _RoutingParams(BaseModel):
+    case: str = Field(description="Email case key (event), e.g. plan_activated.")
+    customer: bool = Field(True, description="Send the customer their letter.")
+    admins: bool = Field(False, description="Send a team copy to every admin.")
+    emails: str = Field("", description="More addresses for the team copy: one per line or comma-separated. "
+                                        "Empty = none.")
+
+
+def emails_of(text: str) -> list[str]:
+    """PURE. The addresses of a free-text field: split on commas, semicolons, spaces and lines; each once."""
+    out: list[str] = []
+    for part in (text or "").replace(";", ",").replace("\n", ",").replace(" ", ",").split(","):
+        e = part.strip().lower()
+        if e and e not in out:
+            out.append(e)
+    return out
 
 
 class _SaveTemplateParams(BaseModel):
@@ -137,6 +157,40 @@ async def fn_email_toggle_case(ctx, params: _ToggleParams) -> ActionResult:
     if drift:
         return ActionResult.error(drift)
     return ActionResult.success(data=r, summary=f"Case '{params.case}' {'enabled' if params.enabled else 'disabled'}.",
+                                refresh_panels=["tools"])
+
+
+@chat.function("email_get_routing", action_type="read", data_model=EmailRoutingResponse,
+               description="Who receives each event's letters: the customer, a team copy to all admins, a team copy "
+                           "to listed addresses.")
+async def fn_email_get_routing(ctx, params: EmptyParams) -> ActionResult:
+    """Who receives each event's letters: the customer, a team copy to all admins, a team copy to listed addresses."""
+    r = await _gw_request("GET", "/v1/internal/email/routing")
+    if isinstance(r, dict) and "error" in r:
+        return ActionResult.error(r["error"])
+    items = (r or {}).get("cases") or []
+    return ActionResult.success(data={"items": items, "total": len(items)},
+                                summary=f"{len(items)} events; "
+                                        f"{sum(1 for i in items if (i.get('rule') or {}).get('admins') or (i.get('rule') or {}).get('emails'))} with a team copy")
+
+
+@chat.function("email_set_routing", action_type="write", effects=["update:email_routing"], event="email_routing_saved",
+               data_model=EmailRoutingRecord,
+               description="Set who receives one event's letters: the customer (yes/no), a team copy to every admin "
+                           "(yes/no), and more addresses for the team copy. Example: a purchase -- the customer gets "
+                           "their letter, the admins get 'a new purchase'.")
+async def fn_email_set_routing(ctx, params: _RoutingParams) -> ActionResult:
+    """Set who receives one event's letters: the customer (yes/no), a team copy to every admin (yes/no), and more
+    addresses for the team copy."""
+    body = {"customer": params.customer, "admins": params.admins, "emails": emails_of(params.emails),
+            "updated_by": _user_id(ctx) or "admin"}
+    r = await _gw_request("PUT", f"/v1/internal/email/routing/{params.case}", body, acting=_user_id(ctx))
+    if isinstance(r, dict) and "error" in r:
+        return ActionResult.error(r["error"])
+    rule = (r or {}).get("rule") or {}
+    who = (["the customer"] if rule.get("customer") else []) + (["all admins"] if rule.get("admins") else []) + \
+        list(rule.get("emails") or [])
+    return ActionResult.success(data=r, summary=f"'{params.case}' goes to: {', '.join(who) or 'nobody'}.",
                                 refresh_panels=["tools"])
 
 

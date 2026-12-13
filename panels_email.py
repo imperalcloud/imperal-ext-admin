@@ -23,6 +23,7 @@ _STATUS_COLORS = {
     "failed": "red",
     "skipped_disabled": "gray",
     "skipped_dedup": "blue",
+    "skipped_routing": "gray",
 }
 
 
@@ -62,6 +63,59 @@ async def _fetch(path: str):
     return await _gw_request("GET", path)
 
 
+# ── Who receives, and the variants of a letter ───────────────────
+
+_LANG_NAMES = {"en": "English", "ru": "Русский", "de": "Deutsch", "es": "Español", "fr": "Français",
+               "it": "Italiano", "pt": "Português", "uk": "Українська", "pl": "Polski", "tr": "Türkçe",
+               "zh": "中文", "ja": "日本語", "ko": "한국어", "ar": "العربية", "he": "עברית"}
+
+
+def routing_summary(rule: dict) -> str:
+    """PURE. Who receives an event's letters, in words."""
+    who = (["the customer"] if rule.get("customer", True) else []) + (["all admins"] if rule.get("admins") else [])
+    who += list(rule.get("emails") or [])
+    return ", ".join(who) or "nobody"
+
+
+def variant_label(v: dict) -> str:
+    """PURE. One template variant in words: 'Customer · Русский · custom'."""
+    aud = "Team copy" if v.get("audience") == "team" else "Customer"
+    lang = _LANG_NAMES.get(v.get("lang") or "en", (v.get("lang") or "").upper())
+    return f"{aud} · {lang} · {'custom' if v.get('has_custom_body') else 'built-in'}"
+
+
+def _routing_block(case: str, rule: dict) -> object:
+    return ui.Section(title=f"Who receives — {routing_summary(rule)}", children=[
+        ui.Form(action="email_set_routing", submit_label="Save who receives",
+                defaults={"case": case, "customer": bool(rule.get("customer", True)),
+                          "admins": bool(rule.get("admins")), "emails": "\n".join(rule.get("emails") or [])},
+                children=[
+                    ui.Toggle(label="The customer gets their letter", param_name="customer",
+                              value=bool(rule.get("customer", True))),
+                    ui.Toggle(label="Every admin gets a team copy", param_name="admins", value=bool(rule.get("admins"))),
+                    ui.Text("More addresses for the team copy (one per line)", variant="caption"),
+                    ui.TextArea(param_name="emails", value="\n".join(rule.get("emails") or []),
+                                placeholder="sales@example.com", rows=3),
+                ]),
+    ])
+
+
+def _variants_block(case: str, variants: list) -> object:
+    buttons = [ui.Button(label=variant_label(v), variant="ghost",
+                         on_click=ui.Call("__panel__tools", section="email", email_view="edit", case=v.get("key")))
+               for v in variants if v.get("key")]
+    have = {v.get("lang") for v in variants}
+    more = [ui.Button(label=f"+ {name}", variant="ghost",
+                      on_click=ui.Call("__panel__tools", section="email", email_view="edit", case=f"{case}@{code}"))
+            for code, name in _LANG_NAMES.items() if code not in have]
+    return ui.Section(title="Templates by audience and language", children=[
+        ui.Stack(direction="v", gap=1, children=buttons or [ui.Text("—", variant="caption")]),
+        ui.Text("Add the customer letter in another language (any language works: ask in the chat for "
+                f"'{case}@<code>' if yours is not listed):", variant="caption"),
+        ui.Stack(direction="h", gap=1, children=more),
+    ])
+
+
 # ── Templates overview ────────────────────────────────────────────
 
 async def _build_templates() -> object:
@@ -93,6 +147,8 @@ async def _build_templates() -> object:
                           variant=("ghost" if enabled else "primary"),
                           on_click=ui.Call("email_toggle_case", case=case, enabled=(not enabled))),
             ]),
+            _routing_block(case, t.get("routing") or {}),
+            _variants_block(case, t.get("variants") or []),
         ]
         rows.append(ui.ListItem(
             id=case,
