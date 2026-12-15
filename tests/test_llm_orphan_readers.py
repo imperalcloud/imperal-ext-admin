@@ -335,7 +335,7 @@ def test_dead_key_is_never_a_kernel_read_key():
 def test_save_purges_dead_keys_from_the_store():
     src = open(__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.dirname(__file__)), "handlers_llm.py")).read()
     purge = src.find("for _dead in DEAD_LLM_KEYS")
-    write = src.find('await r.set("imperal:config:llm", json.dumps(current))', purge)
+    write = src.find('await _store(ctx, current)', purge)
     assert purge != -1 and write != -1, "dead keys must be dropped before the store write"
     assert '"custom_model", "failover_custom_model"' in _skip_fields_literal()
 

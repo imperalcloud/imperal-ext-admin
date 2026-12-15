@@ -7,7 +7,7 @@ import os
 from typing import Optional
 
 from pydantic import BaseModel, Field
-from app import chat, ActionResult
+from app import chat, ActionResult, _gw_request
 from models_records import (
     LLMConfigReceipt,
     LLMTestResultRecord,
@@ -25,11 +25,20 @@ import llm_keys  # noqa: F401  declares the provider-key secrets (llm_<provider>
 # {saved, tenant_defaults_updated, config} (or {reset} / {override, model}).
 # LLMConfigReceipt mirrors every observed key verbatim
 # (I-EXT-RECORD-FIELD-NAMING-SYMMETRIC).
+async def _store(ctx, current: dict) -> None:
+    """The one writer of the platform LLM config: the Auth Gateway's config door, which stores it where every reader
+    takes it from and tells them to refresh. RAISES when the gateway refuses: a save that did not land is never
+    reported as saved."""
+    res = await _gw_request("PUT", "/v1/internal/config/llm", {"config": current}, ctx=ctx)
+    if isinstance(res, dict) and res.get("error"):
+        raise RuntimeError(f"the gateway did not store the LLM config: {res['error']}")
+
+
 @chat.function("save_llm_config", action_type="write", effects=["update:llm_config"], event="llm_config_saved",
                data_model=LLMConfigReceipt,
-               description="Save LLM provider/model config to Redis Config Store.")
+               description="Save LLM provider/model config through the Auth Gateway (its unified config store).")
 async def fn_save_llm_config(ctx, params: SaveLlmConfigParams) -> ActionResult:
-    """Save LLM provider/model config to Redis Config Store."""
+    """Save LLM provider/model config through the Auth Gateway (its unified config store)."""
     try:
         import redis.asyncio as aioredis
         r = aioredis.from_url(REDIS_URL, decode_responses=True)
@@ -41,7 +50,7 @@ async def fn_save_llm_config(ctx, params: SaveLlmConfigParams) -> ActionResult:
             ext_id = params.reset_extension_override
             ext_overrides.pop(ext_id, None)
             current["extension_overrides"] = ext_overrides
-            await r.set("imperal:config:llm", json.dumps(current))
+            await _store(ctx, current)
             await r.aclose()
             return ActionResult.success(
                 data={"reset": ext_id},
@@ -61,7 +70,7 @@ async def fn_save_llm_config(ctx, params: SaveLlmConfigParams) -> ActionResult:
                 "provider": params.override_provider or inferred or current.get("provider", ""),
             }
             current["extension_overrides"] = ext_overrides
-            await r.set("imperal:config:llm", json.dumps(current))
+            await _store(ctx, current)
             await r.aclose()
             return ActionResult.success(
                 data={"override": ext_id, "model": params.override_model},
@@ -249,18 +258,9 @@ async def fn_save_llm_config(ctx, params: SaveLlmConfigParams) -> ActionResult:
                 current.pop(_mk, None)
                 current.pop(_pk, None)
 
-        await r.set("imperal:config:llm", json.dumps(current))
-        # Flush every worker process's in-memory config cache NOW (2026-08-30).
-        # Each worker holds `_config_cache` for _CONFIG_CACHE_TTL=60s and only
-        # clears it on `imperal:config:invalidate:__system__` — without this
-        # publish a save can take up to a minute to reach live turns, which
-        # reads as "the panel saved but nothing changed" (GLM-ultrasmart
-        # incident: admin switched BYOLLM→system, workers kept serving the
-        # pre-save pair until their TTL expired).
-        try:
-            await r.publish("imperal:config:invalidate:__system__", "llm_config_saved")
-        except Exception as _pub_e:  # never fail a good save over a notify
-            log.warning("save_llm_config: invalidate publish failed: %s", _pub_e)
+        await _store(ctx, current)
+        # The gateway's door also tells every kernel worker to drop its 60 s config
+        # copy (imperal:config:invalidate:__system__), so a save reaches live turns at once.
         await r.aclose()
         # Drop stale `llm_config` / `tenant_defaults` entries so the next
         # panel render re-fetches Redis instead of serving the pre-save copy.

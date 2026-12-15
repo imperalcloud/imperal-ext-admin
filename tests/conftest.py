@@ -86,3 +86,23 @@ def ctx():
 @pytest.fixture
 def spy():
     return GatewaySpy
+
+
+@pytest.fixture(autouse=True)
+def _llm_config_door_writes_the_test_cache(monkeypatch):
+    """handlers_llm stores the LLM config only through the gateway's door (_store). In tests that door writes the
+    test's own fake store (the one aioredis.from_url gives), so a test reads back what a save stored."""
+    try:
+        import handlers_llm as _HL
+    except Exception:  # noqa: BLE001 -- a test that does not load the handler needs no door
+        return
+
+    async def door(method, path, data=None, acting=None, ctx=None):
+        if method == "PUT" and path == "/v1/internal/config/llm":
+            import json as _json
+            import redis.asyncio as _aioredis
+            r = _aioredis.from_url("redis://tests", decode_responses=True)
+            await r.set("imperal:config:llm", _json.dumps(data["config"]))
+            return data["config"]
+        return {"error": "no gateway in tests"}
+    monkeypatch.setattr(_HL, "_gw_request", door)

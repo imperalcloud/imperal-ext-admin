@@ -366,6 +366,11 @@ class SaveLlmConfigParams(BaseModel):
                     "'low' | 'medium' | 'high' | 'max'. Blank = global. Live 2026-11-14: medium thought 2800-3300 "
                     "tokens on a batch and took 20-24 s, past the 25 s deadline; low thinks ~0 on a classification.",
     )
+    judge_capture: Optional[str] = Field(
+        default=None,
+        description="Model evaluation sampling for the Judge slot. JSON: {\"users\": [\"imp_u_...\"], \"rate\": 0.1, "
+                    "\"per_schema_day\": 150, \"until\": \"YYYY-MM-DD\"}. Blank = off.",
+    )
     judge_thinking_budget: Optional[int] = Field(
         default=None,
         ge=0,

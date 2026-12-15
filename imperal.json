@@ -1,8 +1,8 @@
 {
   "manifest_schema_version": 3,
-  "sdk_version": "5.9.16",
+  "sdk_version": "5.15.1",
   "app_id": "admin",
-  "version": "5.31.0",
+  "version": "5.31.1",
   "name": "Admin",
   "description": "Administrative control plane — manage users, roles, RBAC scopes, billing limits, payment plans, extension installs, LLM model configuration, and tenant-wide settings.",
   "icon": "icon.svg",
@@ -13813,7 +13813,7 @@
     },
     {
       "name": "save_llm_config",
-      "description": "Save LLM provider/model config via Auth Gateway (unified_config SSOT).",
+      "description": "Save LLM provider/model config through the Auth Gateway (its unified config store).",
       "action_type": "write",
       "chain_callable": true,
       "effects": [
@@ -14526,6 +14526,19 @@
             "default": null,
             "description": "Truth judge reasoning effort (purpose=judge: the final's claim check, the step review): 'low' | 'medium' | 'high' | 'max'. Blank = global. Live 2026-11-14: medium thought 2800-3300 tokens on a batch and took 20-24 s, past the 25 s deadline; low thinks ~0 on a classification.",
             "title": "Judge Thinking Effort"
+          },
+          "judge_capture": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Model evaluation sampling for the Judge slot. JSON: {\"users\": [\"imp_u_...\"], \"rate\": 0.1, \"per_schema_day\": 150, \"until\": \"YYYY-MM-DD\"}. Blank = off.",
+            "title": "Judge Capture"
           },
           "judge_thinking_budget": {
             "anyOf": [
@@ -16005,6 +16018,12 @@
             "default": null,
             "description": "Lowest output price per 1k tokens seen among the model's providers, USD.",
             "title": "Output Cost Min Per 1K"
+          },
+          "skip_paid_probe": {
+            "default": false,
+            "description": "Save without the paid golden probe -- only when the provider does not answer it.",
+            "title": "Skip Paid Probe",
+            "type": "boolean"
           }
         },
         "required": [
@@ -24625,7 +24644,7 @@
       "params_schema": {
         "properties": {
           "case": {
-            "description": "Email case key, e.g. plan_activated, renewal_failed, expiry_reminder.",
+            "description": "Email template key: the case (plan_activated, renewal_failed, ...), optionally with the team copy (:team) and a language (@ru, @de, any language code), e.g. plan_activated:team@ru.",
             "title": "Case",
             "type": "string"
           }
@@ -25201,169 +25220,6 @@
       "owner_chat_tool": "tool_admin_chat"
     },
     {
-      "name": "email_send_test",
-      "description": "Send a sample of one email case to an address (uses sample data, logged like any send).",
-      "action_type": "write",
-      "chain_callable": true,
-      "effects": [
-        "create:email_test_send"
-      ],
-      "id_projection": "",
-      "params_schema": {
-        "properties": {
-          "case": {
-            "description": "Email case key to send a sample of.",
-            "title": "Case",
-            "type": "string"
-          },
-          "to": {
-            "description": "Recipient email address for the test send.",
-            "title": "To",
-            "type": "string"
-          }
-        },
-        "required": [
-          "case",
-          "to"
-        ],
-        "title": "_TestParams",
-        "type": "object"
-      },
-      "return_schema": {
-        "description": "Result of POST /v1/internal/email/test.",
-        "properties": {
-          "id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Id"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "kind": {
-            "default": "",
-            "title": "Kind",
-            "type": "string"
-          },
-          "subtitle": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Subtitle"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Description"
-          },
-          "status": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Status"
-          },
-          "url": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Url"
-          },
-          "case": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Case"
-          },
-          "to": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "To"
-          },
-          "provider_message_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Provider Message Id"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Error"
-          }
-        },
-        "required": [
-          "id",
-          "title"
-        ],
-        "title": "EmailTestResult",
-        "type": "object",
-        "x-sdl": "entity"
-      },
-      "event": "email_test_sent",
-      "background": false,
-      "long_running": false,
-      "scopes": [],
-      "owner_chat_tool": "tool_admin_chat"
-    },
-    {
       "name": "email_get_routing",
       "description": "Who receives each event's letters: the customer, a team copy to all admins, a team copy to listed addresses.",
       "action_type": "read",
@@ -25730,6 +25586,169 @@
         "x-sdl": "entity"
       },
       "event": "email_routing_saved",
+      "background": false,
+      "long_running": false,
+      "scopes": [],
+      "owner_chat_tool": "tool_admin_chat"
+    },
+    {
+      "name": "email_send_test",
+      "description": "Send a sample of one email case to an address (uses sample data, logged like any send).",
+      "action_type": "write",
+      "chain_callable": true,
+      "effects": [
+        "create:email_test_send"
+      ],
+      "id_projection": "",
+      "params_schema": {
+        "properties": {
+          "case": {
+            "description": "Email case key to send a sample of.",
+            "title": "Case",
+            "type": "string"
+          },
+          "to": {
+            "description": "Recipient email address for the test send.",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case",
+          "to"
+        ],
+        "title": "_TestParams",
+        "type": "object"
+      },
+      "return_schema": {
+        "description": "Result of POST /v1/internal/email/test.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "kind": {
+            "default": "",
+            "title": "Kind",
+            "type": "string"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subtitle"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Url"
+          },
+          "case": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Case"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "To"
+          },
+          "provider_message_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Provider Message Id"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Error"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "EmailTestResult",
+        "type": "object",
+        "x-sdl": "entity"
+      },
+      "event": "email_test_sent",
       "background": false,
       "long_running": false,
       "scopes": [],
@@ -26730,7 +26749,9 @@
       "tree": {},
       "icon": "KeyRound",
       "refresh": "manual",
-      "center_overlay": false
+      "center_overlay": false,
+      "stale_while_revalidate": true,
+      "cache_ttl": 60
     },
     {
       "panel_id": "sidebar",
@@ -26739,7 +26760,9 @@
       "tree": {},
       "icon": "Shield",
       "refresh": "manual",
-      "center_overlay": false
+      "center_overlay": false,
+      "stale_while_revalidate": true,
+      "cache_ttl": 60
     },
     {
       "panel_id": "tools",
@@ -26748,7 +26771,9 @@
       "tree": {},
       "icon": "LayoutDashboard",
       "refresh": "manual",
-      "center_overlay": true
+      "center_overlay": true,
+      "stale_while_revalidate": true,
+      "cache_ttl": 60
     }
   ]
 }
