@@ -22,7 +22,6 @@ DEAD_LLM_KEYS: tuple[str, ...] = (
     "custom_model", "failover_custom_model",  # form inputs, not settings
     "extensions",                    # legacy alias of extension_overrides
     "stt_provider", "stt",           # voice has its own page and store (Admin > Voice)
-    "judge_max_tokens",              # the judge reads responses_judge_max_tokens
     "tool_picker_max_tokens",        # the tool picker makes no LLM call
     "coding_thread_fold_max_tokens", "coding_thread_fold_retry_max_tokens",
     "coding_thread_time_budget_s",   # coding-thread compaction is mechanical
@@ -370,6 +369,13 @@ class SaveLlmConfigParams(BaseModel):
         default=None,
         description="Model evaluation sampling for the Judge slot. JSON: {\"users\": [\"imp_u_...\"], \"rate\": 0.1, "
                     "\"per_schema_day\": 150, \"until\": \"YYYY-MM-DD\"}. Blank = off.",
+    )
+    judge_max_tokens: Optional[int] = Field(
+        default=None,
+        ge=256,
+        le=64000,
+        description="Judge answer room in tokens (purpose=judge: every check of the Judge slot). Blank = the kernel default "
+                    "1024. A model that thinks before it answers needs more room for its answer.",
     )
     judge_thinking_budget: Optional[int] = Field(
         default=None,

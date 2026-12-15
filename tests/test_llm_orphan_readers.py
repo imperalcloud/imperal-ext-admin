@@ -52,6 +52,7 @@ KERNEL_READ_KEYS: dict[str, str] = {
     "step_reclassify_max_tokens": "hub/step_classifier.py:266",
     "step_reclassify_enabled": "orchestration/chain/prior_steps.py:106",
     "judge_enabled": "activities/delivery.py:857",
+    "judge_max_tokens": "llm/provider.py:_extract_per_purpose_admin (flat <purpose>_max_tokens, purpose=judge)",
     # --- the docs-router budget: the live incident above ---
     "knowledge_pick_max_tokens": "activities/knowledge.py:131",
     # --- orphans found by the 2026-08-18 audit ---

@@ -349,6 +349,7 @@ def build_llm_form(
         "code_thinking_budget": int(_kf.get("code_thinking_budget", 0)) or "",
         "judge_thinking_effort": str(_kf.get("judge_thinking_effort", "") or ""),
         "judge_thinking_budget": int(_kf.get("judge_thinking_budget", 0)) or "",
+        "judge_max_tokens": int(_kf.get("judge_max_tokens", 0)) or "",
         "panel_thinking_effort": str(_kf.get("panel_thinking_effort", "max") or "max"),
         "panel_thinking_budget": int(_kf.get("panel_thinking_budget", 0)) or "",
         "webbeesmart_thinking_effort": str(_kf.get("webbeesmart_thinking_effort", "") or ""),
@@ -671,6 +672,16 @@ def build_llm_form(
             placeholder="inherit (by effort)",
             param_name="judge_thinking_budget",
             value=str(defaults.get("judge_thinking_budget", "")),
+        ),
+        ui.Stack([
+            ui.Text("Judge Answer Room (max tokens)", variant="body"),
+            ui.Text("The most tokens a judge may answer with (purpose=judge). Blank = 1024. A model that thinks "
+                    "before it answers needs more room.", variant="caption"),
+        ], gap=0),
+        ui.Input(
+            placeholder="1024 (default)",
+            param_name="judge_max_tokens",
+            value=str(defaults.get("judge_max_tokens", "")),
         ),
     ]
 
