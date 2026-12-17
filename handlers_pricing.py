@@ -127,6 +127,15 @@ def _refusal_text(resp) -> str:
     return f"upsert failed: status={resp.status_code} body={(resp.text or '')[:200]}"
 
 
+# The gateway runs the golden probe before it saves a row (billing spec F): the OpenRouter catalog and three paid calls,
+# one cold and two warm, one after another. Live 2026-12-16 the 5 s this call had cut every save of a thinking model
+# (gemini-4-hydrogen, -neon, 3.8-flash) as "ReadTimeout" while the gateway went on and sometimes saved the row. 50 s
+# holds three calls of a slow thinking model and stays inside the 60 s the kernel gives one tool call
+# (pipeline/executor.py IMPERAL_TOOL_TIMEOUT_S); a provider that does not answer at all is the gateway's
+# ProviderSilent, which it answers itself.
+UPSERT_TIMEOUT_S = 50.0
+
+
 # SDL: save/delete_llm_model_rate return a receipt whose runtime keys are
 # {model_id, action}. LLMModelRateReceipt mirrors those keys verbatim
 # (I-EXT-RECORD-FIELD-NAMING-SYMMETRIC).
@@ -174,7 +183,7 @@ async def fn_save_llm_model_rate(ctx, params: SaveLlmModelRateParams) -> ActionR
     if params.skip_paid_probe:
         body["skip_paid_probe"] = True
     try:
-        async with shared_http(timeout=5.0) as client:
+        async with shared_http(timeout=UPSERT_TIMEOUT_S) as client:
             resp = await client.put(
                 url,
                 headers={"X-Service-Token": AUTH_SERVICE_TOKEN},
