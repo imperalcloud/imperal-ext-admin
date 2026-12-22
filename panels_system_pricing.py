@@ -30,7 +30,10 @@ CODING_PATH = "/v1/internal/billing/coding-pricing"
 FEES_KEYS = ("economy", "standard", "premium", "byollm")
 RATE_KEYS = ("token_rate",)
 CATS_KEYS = ("read", "write", "destructive")
-CODING_KEYS = ("markup", "credits_per_dollar", "min_charge", "grace_cap", "low_warn_threshold", "mcp_frame")
+CODING_KEYS = (
+    "markup", "credits_per_dollar", "min_charge", "grace_cap",
+    "low_warn_threshold", "mcp_frame", "byollm_frame", "byollm_turn_min",
+)
 
 
 async def _get(path: str) -> dict:
@@ -98,9 +101,10 @@ async def build_system_pricing(ctx, **kwargs):
         submit_label="Save Platform Fees",
         defaults={k: int(fees[k]) for k in FEES_KEYS},
         children=[
-            ui.Section(title="Per-action platform fee (credits)", children=[
-                ui.Text("Charged per agent action on top of the extension price "
-                        "(BYOLLM users pay the BYOLLM platform fee below). Applies within ~1 min.",
+            ui.Section(title="Per-action platform fee — legacy (credits)", children=[
+                ui.Text("Legacy per-action fee config (not applied on top of per-call LLM billing). "
+                        "For active BYOLLM engine pricing, configure BYOLLM engine frame and BYOLLM turn minimum "
+                        "in Engine & Coding Pricing below. Applies within ~1 min.",
                         variant="caption"),
                 ui.Text("Economy tier", variant="caption"),
                 ui.Input(param_name="economy", placeholder="credits"),
@@ -156,15 +160,17 @@ async def build_system_pricing(ctx, **kwargs):
         defaults={"markup": float(coding["markup"]),
                   **{k: int(coding[k]) for k in CODING_KEYS if k != "markup"}},
         children=[
-            ui.Section(title="Coding agent (webbee-code terminal) pricing", children=[
-                ui.Text("Coding turns charge credits = real LLM cost x markup. grace_cap bounds the "
-                        "in-flight overdraft (server-capped at 20000); the user is warned below the "
-                        "low-balance threshold. Applies within ~1 min.", variant="caption"),
-                ui.Text("Markup (x real LLM cost)", variant="caption"),
+            ui.Section(title="Engine & coding-agent pricing", children=[
+                ui.Text("Platform LLM calls charge real provider cost x markup (min 1.01). BYOLLM users pay 0 for "
+                        "their own LLM tokens and instead pay pure engine fees: BYOLLM engine frame per frame built "
+                        "plus BYOLLM turn minimum per turn across all surfaces. grace_cap bounds in-flight overdraft "
+                        "(server-capped at 20000); users are warned below low_warn_threshold. Applies within ~1 min.",
+                        variant="caption"),
+                ui.Text("Markup (x real LLM cost, min 1.01)", variant="caption"),
                 ui.Input(param_name="markup", placeholder="x real LLM cost"),
                 ui.Text("Credits per $1", variant="caption"),
                 ui.Input(param_name="credits_per_dollar", placeholder="credits"),
-                ui.Text("Minimum charge per billed turn (credits)", variant="caption"),
+                ui.Text("Minimum charge per billed coding turn (credits)", variant="caption"),
                 ui.Input(param_name="min_charge", placeholder="credits"),
                 ui.Text("In-flight grace overdraft cap (credits)", variant="caption"),
                 ui.Input(param_name="grace_cap", placeholder="credits"),
@@ -172,6 +178,10 @@ async def build_system_pricing(ctx, **kwargs):
                 ui.Input(param_name="low_warn_threshold", placeholder="credits"),
                 ui.Text("imperal-mcp frame price (credits per frame, 0 = free)", variant="caption"),
                 ui.Input(param_name="mcp_frame", placeholder="credits"),
+                ui.Text("BYOLLM engine frame price (credits per frame across all surfaces, 0 = free)", variant="caption"),
+                ui.Input(param_name="byollm_frame", placeholder="credits"),
+                ui.Text("BYOLLM turn minimum (credits per turn across all surfaces, 0 = no minimum)", variant="caption"),
+                ui.Input(param_name="byollm_turn_min", placeholder="credits"),
             ]),
         ],
     ) if _read(coding, CODING_KEYS) else _unread("Coding pricing", CODING_PATH)
@@ -179,13 +189,12 @@ async def build_system_pricing(ctx, **kwargs):
     return ui.Stack(children=[
         ui.Header("System Pricing", level=3),
         ui.Text(
-            "Every paid action costs base price + platform fee. The base price is the "
-            "extension function's own fee (shared with its developer); the platform fee is "
-            "Imperal's LLM-resale markup (kept in full). Set the global defaults here.",
+            "Platform LLM turns bill real provider cost x markup; BYOLLM turns bill pure engine fees "
+            "(BYOLLM engine frame + BYOLLM turn minimum) plus any extension function base prices.",
             variant="caption"),
-        ui.Card(title="Platform Fee by Tier (LLM resale — Imperal keeps 100%)", content=fees_form),
+        ui.Card(title="Platform Fee by Tier (legacy — superseded by per-call LLM & BYOLLM engine fees)", content=fees_form),
         ui.Card(title="Default Function Prices (base fee — dev revenue-shared)", content=cats_form),
         ui.Card(title="Credit Rate", content=rate_form),
-        ui.Card(title="Coding Agent Pricing (webbee-code terminal)", content=coding_form),
+        ui.Card(title="Engine & Coding Pricing (LLM markup, MCP frame & BYOLLM fees)", content=coding_form),
         ui.Card(title="Spend Limit Ceiling (for everyone)", content=_ceiling_form(tenant)),
     ], direction="v", gap=2)

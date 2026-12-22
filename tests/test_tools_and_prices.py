@@ -14,7 +14,7 @@ FULL = {"/platform-fees": {"economy": 60, "standard": 250, "premium": 2200, "byo
         "/token-rate": {"token_rate": 1000},
         "/category-defaults": {"read": 1, "write": 5, "destructive": 10},
         "/coding-pricing": {"markup": 1.4, "credits_per_dollar": 1000, "min_charge": 0, "grace_cap": 1000,
-                            "low_warn_threshold": 500, "mcp_frame": 25}}
+                            "low_warn_threshold": 500, "mcp_frame": 25, "byollm_frame": 25, "byollm_turn_min": 5}}
 
 
 def _nodes(node, out):
@@ -40,6 +40,7 @@ async def test_every_price_shown_is_the_gateways_own(monkeypatch):
     forms = [n for n in _nodes(await psp.build_system_pricing(None), []) if getattr(n, "type", "") == "Form"]
     coding = next(f for f in forms if f.props["action"] == "save_coding_pricing")
     assert coding.props["defaults"]["mcp_frame"] == 25 and coding.props["defaults"]["markup"] == 1.4
+    assert coding.props["defaults"]["byollm_frame"] == 25 and coding.props["defaults"]["byollm_turn_min"] == 5
     assert len(forms) == 4
 
 

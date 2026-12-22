@@ -110,25 +110,33 @@ async def fn_save_category_defaults(ctx, params: SaveCategoryDefaultsParams) -> 
 
 
 class SaveCodingPricingParams(BaseModel):
-    markup: float = Field(..., ge=0, le=1000, description="Multiplier on the real coding-LLM cost")
+    markup: float = Field(..., ge=1.01, le=1000, description="Multiplier on the real coding-LLM cost (min 1.01)")
     credits_per_dollar: int = Field(..., ge=1, le=1_000_000, description="Credits per $1 of coding LLM cost")
     min_charge: int = Field(..., ge=0, le=100_000, description="Minimum credits per billed coding turn")
     grace_cap: int = Field(..., ge=0, le=20_000, description="Max in-flight overdraft (credits); server-capped at 20000")
     low_warn_threshold: int = Field(..., ge=0, le=1_000_000, description="Warn the user when balance drops below this")
     mcp_frame: Optional[int] = Field(None, ge=0, le=100_000,
                                      description="Credits per imperal-mcp frame (0 = free); leave out to keep it")
+    byollm_frame: Optional[int] = Field(
+        None, ge=0, le=100_000,
+        description="Credits per engine frame for BYOLLM users across all surfaces (0 = free); leave out to keep it",
+    )
+    byollm_turn_min: Optional[int] = Field(
+        None, ge=0, le=100_000,
+        description="Minimum credits per BYOLLM turn across all surfaces (0 = no minimum); leave out to keep it",
+    )
 
 
 @chat.function("save_coding_pricing", action_type="write", effects=["update:coding_pricing"],
                event="coding_pricing_saved", data_model=CodingPricingReceipt,
-               description="Save the coding-agent (webbee-code terminal) pricing: markup on the real "
-                           "LLM cost, $-to-credit rate, minimum charge, in-flight grace overdraft cap, "
-                           "low-balance warn threshold and the imperal-mcp frame price, to the billing config.")
+               description="Save the engine & coding-agent pricing: markup on the real LLM cost (min 1.01), "
+                           "$-to-credit rate, minimum charge, in-flight grace overdraft cap, low-balance warn "
+                           "threshold, imperal-mcp frame price, BYOLLM engine frame price, and BYOLLM turn minimum.")
 async def fn_save_coding_pricing(ctx, params: SaveCodingPricingParams) -> ActionResult:
-    """Save the coding-agent (webbee-code terminal) pricing: markup on the real LLM cost, $-to-credit rate, minimum charge, in-flight grace overdraft cap, low-balance warn threshold and the imperal-mcp frame price, to the billing config."""
+    """Save the engine & coding-agent pricing: markup on the real LLM cost (min 1.01), $-to-credit rate, minimum charge, in-flight grace overdraft cap, low-balance warn threshold, imperal-mcp frame price, BYOLLM engine frame price, and BYOLLM turn minimum."""
     if not AUTH_GW or not AUTH_SERVICE_TOKEN:
         return ActionResult.error("missing AUTH_GW or AUTH_SERVICE_TOKEN")
-    body = params.model_dump(exclude_none=True)       # a left-out frame price keeps the stored one
+    body = params.model_dump(exclude_none=True)       # omitted optional prices keep the stored values
     payload, error = await _admin_put_checked(
         "/v1/internal/billing/coding-pricing",
         body,
@@ -139,8 +147,13 @@ async def fn_save_coding_pricing(ctx, params: SaveCodingPricingParams) -> Action
         return ActionResult.error(error)
     return ActionResult.success(
         data={**body, "action": "saved"},
-        summary=f"Coding pricing saved (markup x{params.markup} / {params.credits_per_dollar} cr per $ / "
-                f"min {params.min_charge} / grace {params.grace_cap} / warn {params.low_warn_threshold} / "
-                f"frame {params.mcp_frame if params.mcp_frame is not None else 'kept'}). Applies within ~1 min.",
+        summary=(
+            f"Coding & engine pricing saved (markup x{params.markup} / {params.credits_per_dollar} cr per $ / "
+            f"min {params.min_charge} / grace {params.grace_cap} / warn {params.low_warn_threshold} / "
+            f"frame {params.mcp_frame if params.mcp_frame is not None else 'kept'} / "
+            f"byollm_frame {params.byollm_frame if params.byollm_frame is not None else 'kept'} / "
+            f"byollm_turn_min {params.byollm_turn_min if params.byollm_turn_min is not None else 'kept'}). "
+            f"Applies within ~1 min."
+        ),
         refresh_panels=["tools"],
     )

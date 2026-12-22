@@ -1,8 +1,8 @@
 {
   "manifest_schema_version": 3,
-  "sdk_version": "5.15.1",
+  "sdk_version": "6.19.2",
   "app_id": "admin",
-  "version": "5.31.3",
+  "version": "5.31.4",
   "name": "Admin",
   "description": "Administrative control plane — manage users, roles, RBAC scopes, billing limits, payment plans, extension installs, LLM model configuration, and tenant-wide settings.",
   "icon": "icon.svg",
@@ -16942,7 +16942,7 @@
     },
     {
       "name": "save_coding_pricing",
-      "description": "Save the coding-agent (webbee-code terminal) pricing: markup on the real LLM cost, $-to-credit rate, minimum charge, in-flight grace overdraft cap, low-balance warn threshold and the imperal-mcp frame price, to the billing config.",
+      "description": "Save the engine & coding-agent pricing: markup on the real LLM cost (min 1.01), $-to-credit rate, minimum charge, in-flight grace overdraft cap, low-balance warn threshold, imperal-mcp frame price, BYOLLM engine frame price, and BYOLLM turn minimum.",
       "action_type": "write",
       "chain_callable": true,
       "effects": [
@@ -16952,9 +16952,9 @@
       "params_schema": {
         "properties": {
           "markup": {
-            "description": "Multiplier on the real coding-LLM cost",
+            "description": "Multiplier on the real coding-LLM cost (min 1.01)",
             "maximum": 1000,
-            "minimum": 0,
+            "minimum": 1.01,
             "title": "Markup",
             "type": "number"
           },
@@ -17000,6 +17000,36 @@
             "default": null,
             "description": "Credits per imperal-mcp frame (0 = free); leave out to keep it",
             "title": "Mcp Frame"
+          },
+          "byollm_frame": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Credits per engine frame for BYOLLM users across all surfaces (0 = free); leave out to keep it",
+            "title": "Byollm Frame"
+          },
+          "byollm_turn_min": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Minimum credits per BYOLLM turn across all surfaces (0 = no minimum); leave out to keep it",
+            "title": "Byollm Turn Min"
           }
         },
         "required": [
@@ -17013,7 +17043,7 @@
         "type": "object"
       },
       "return_schema": {
-        "description": "Receipt for save_coding_pricing (kind='codingpricing').\nMirrors handler return keys: {markup, credits_per_dollar, min_charge, grace_cap, low_warn_threshold, mcp_frame, action}.",
+        "description": "Receipt for save_coding_pricing (kind='codingpricing').\nMirrors handler return keys: {markup, credits_per_dollar, min_charge, grace_cap, low_warn_threshold, mcp_frame, byollm_frame, byollm_turn_min, action}.",
         "properties": {
           "id": {
             "anyOf": [
@@ -17154,6 +17184,30 @@
             ],
             "default": null,
             "title": "Mcp Frame"
+          },
+          "byollm_frame": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Byollm Frame"
+          },
+          "byollm_turn_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Byollm Turn Min"
           },
           "action": {
             "anyOf": [
