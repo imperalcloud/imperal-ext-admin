@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Imperal, Inc., Valentin Scerbacov, and contributors.
 # Licensed under the AGPL-3.0 License.
-"""Admin · System Pricing handlers — edit per-tier platform fee + $→credit rate.
+"""Admin · System Pricing handlers - edit per-tier platform fee + $->credit rate.
 
 Writes the platform/global unified_config via the admin-gated gateway endpoints:
   PUT /v1/internal/billing/platform-fees   (role=admin via X-Acting-User)
@@ -14,8 +14,14 @@ import httpx
 from typing import Optional
 from pydantic import BaseModel, Field
 
-from app import chat, ActionResult, AUTH_GW, AUTH_SERVICE_TOKEN, _admin_put_checked, _acting
-from models_records import PlatformFeeReceipt, TokenRateReceipt, CategoryDefaultsReceipt, CodingPricingReceipt
+from app import chat, ActionResult, AUTH_GW, AUTH_SERVICE_TOKEN, _admin_put, _admin_put_checked, _acting
+from models_records import (
+    PlatformFeeReceipt,
+    TokenRateReceipt,
+    CategoryDefaultsReceipt,
+    CodingPricingReceipt,
+    BillingPolicyReceipt,
+)
 
 log = logging.getLogger("admin")
 
@@ -154,6 +160,101 @@ async def fn_save_coding_pricing(ctx, params: SaveCodingPricingParams) -> Action
             f"byollm_frame {params.byollm_frame if params.byollm_frame is not None else 'kept'} / "
             f"byollm_turn_min {params.byollm_turn_min if params.byollm_turn_min is not None else 'kept'}). "
             f"Applies within ~1 min."
+        ),
+        refresh_panels=["tools"],
+    )
+
+
+def _coerce_policy_bool(v):
+    if v is None:
+        return None
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, str):
+        s = v.strip().lower()
+        if not s:
+            return None
+        if s in ("true", "1", "yes", "on"):
+            return True
+        if s in ("false", "0", "no", "off"):
+            return False
+    raise ValueError(f"invalid boolean value: {v!r}")
+
+
+class SaveBillingPolicyParams(BaseModel):
+    starter_grant_tokens: Optional[int] = Field(
+        None, ge=0, le=1_000_000,
+        description="One-time starter grant credits on verified signup (0 disables starter grant)",
+    )
+    starter_unlock_requires_card: Optional[bool] = Field(
+        None,
+        description="Whether starter grant unlock requires saving a payment card first (default false)",
+    )
+    topup_credits_rollover: Optional[bool] = Field(
+        None,
+        description="Whether purchased top-up credits roll over without expiry (default true)",
+    )
+    requires_plan: Optional[bool] = Field(
+        None,
+        description="Whether metered Webbee Code / workspace work requires an active paid plan (default false)",
+    )
+
+    @classmethod
+    def _clean_int(cls, v):
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
+
+    from pydantic import field_validator as _fv
+
+    @_fv("starter_grant_tokens", mode="before")
+    @classmethod
+    def _v_tokens(cls, v):
+        return cls._clean_int(v)
+
+    @_fv("starter_unlock_requires_card", "topup_credits_rollover", "requires_plan", mode="before")
+    @classmethod
+    def _v_bools(cls, v):
+        return _coerce_policy_bool(v)
+
+
+@chat.function(
+    "save_billing_policy",
+    action_type="write",
+    effects=["update:billing_policy"],
+    event="billing_policy_saved",
+    data_model=BillingPolicyReceipt,
+    description=(
+        "Save canonical platform billing policy in Auth Gateway unified_config: "
+        "starter_grant_tokens, starter_unlock_requires_card, topup_credits_rollover, and requires_plan."
+    ),
+)
+async def fn_save_billing_policy(ctx, params: SaveBillingPolicyParams) -> ActionResult:
+    """Save canonical platform billing policy via PUT /v1/internal/billing/policy."""
+    if not AUTH_GW or not AUTH_SERVICE_TOKEN:
+        return ActionResult.error("missing AUTH_GW or AUTH_SERVICE_TOKEN")
+    body = params.model_dump(exclude_none=True)
+    if not body:
+        return ActionResult.error("provide at least one billing policy field to update")
+    try:
+        resp = await _admin_put("/v1/internal/billing/policy", body, acting=_acting(ctx))
+    except Exception as e:
+        return ActionResult.error(f"save HTTP error: {type(e).__name__}: {e}")
+    if resp.status_code == 403:
+        return ActionResult.error("admin role required to change billing policy")
+    if resp.status_code != 200:
+        return ActionResult.error(f"save failed: status={resp.status_code} body={resp.text[:200]}")
+    try:
+        payload = resp.json()
+    except Exception as e:
+        return ActionResult.error(f"save failed: non-JSON response :: {type(e).__name__}: {e}")
+    return ActionResult.success(
+        data={**payload, "action": "saved"},
+        summary=(
+            f"Billing policy saved (starter_grant={payload.get('starter_grant_tokens')} cr, "
+            f"card_to_unlock={payload.get('starter_unlock_requires_card')}, "
+            f"topup_rollover={payload.get('topup_credits_rollover')}, "
+            f"requires_plan={payload.get('requires_plan')}). Applies within ~1 min."
         ),
         refresh_panels=["tools"],
     )

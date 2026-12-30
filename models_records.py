@@ -88,6 +88,8 @@ from models_billing import (  # noqa: F401
     BillingHealthResponse,
     PaymentConfigRecord,
     PaymentTestResultRecord,
+    BillingPolicyReceipt,
+    PlanConfigReceipt,
 )
 from models_rbac import (  # noqa: F401
     AuditEntryRecord,
@@ -131,6 +133,7 @@ __all__ = [
     "PlanRecord", "BillingOverviewResponse",
     "BillingHealthRecord", "BillingHealthResponse",
     "PaymentConfigRecord", "PaymentTestResultRecord",
+    "BillingPolicyReceipt", "PlanConfigReceipt",
     # rbac
     "AuditEntryRecord", "AuditLogResponse", "EffectiveScopesResponse",
     "PermissionCheckResponse", "CompareRolesResponse",

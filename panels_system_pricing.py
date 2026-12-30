@@ -1,6 +1,6 @@
 # Copyright (c) 2026 Imperal, Inc., Valentin Scerbacov, and contributors.
 # Licensed under the AGPL-3.0 License.
-"""Admin · System Pricing panel — edit per-tier platform fee + $→credit rate.
+"""Admin · System Pricing panel - edit per-tier platform fee + $->credit rate.
 
 Prefills from the source via the internal GET endpoints; saves via the
 save_platform_fees / save_token_rate handlers.
@@ -26,6 +26,7 @@ FEES_PATH = "/v1/internal/billing/platform-fees"
 RATE_PATH = "/v1/internal/billing/token-rate"
 CATS_PATH = "/v1/internal/billing/category-defaults"
 CODING_PATH = "/v1/internal/billing/coding-pricing"
+POLICY_PATH = "/v1/internal/billing/policy"
 # the fields each form saves: all of them come from the gateway's answer, or the form is not drawn
 FEES_KEYS = ("economy", "standard", "premium", "byollm")
 RATE_KEYS = ("token_rate",)
@@ -33,6 +34,10 @@ CATS_KEYS = ("read", "write", "destructive")
 CODING_KEYS = (
     "markup", "credits_per_dollar", "min_charge", "grace_cap",
     "low_warn_threshold", "mcp_frame", "byollm_frame", "byollm_turn_min",
+)
+POLICY_KEYS = (
+    "starter_grant_tokens", "starter_unlock_requires_card",
+    "topup_credits_rollover", "requires_plan",
 )
 
 
@@ -93,15 +98,17 @@ def _ceiling_form(tenant: dict) -> object:
 
 
 async def build_system_pricing(ctx, **kwargs):
-    fees, rate, cats, coding, tenant = await asyncio.gather(
-        _get(FEES_PATH), _get(RATE_PATH), _get(CATS_PATH), _get(CODING_PATH), _get(TENANT_PATH))
+    fees, rate, cats, coding, policy, tenant = await asyncio.gather(
+        _get(FEES_PATH), _get(RATE_PATH), _get(CATS_PATH),
+        _get(CODING_PATH), _get(POLICY_PATH), _get(TENANT_PATH),
+    )
 
     fees_form = ui.Form(
         action="save_platform_fees",
         submit_label="Save Platform Fees",
         defaults={k: int(fees[k]) for k in FEES_KEYS},
         children=[
-            ui.Section(title="Per-action platform fee — legacy (credits)", children=[
+            ui.Section(title="Per-action platform fee - legacy (credits)", children=[
                 ui.Text("Legacy per-action fee config (not applied on top of per-call LLM billing). "
                         "For active BYOLLM engine pricing, configure BYOLLM engine frame and BYOLLM turn minimum "
                         "in Engine & Coding Pricing below. Applies within ~1 min.",
@@ -123,7 +130,7 @@ async def build_system_pricing(ctx, **kwargs):
         submit_label="Save Credit Rate",
         defaults={"token_rate": int(rate["token_rate"])},
         children=[
-            ui.Section(title="$ → credit conversion", children=[
+            ui.Section(title="$ -> credit conversion", children=[
                 ui.Text("How many credits a customer gets per $1 on top-up. "
                         "Applies within ~1 min.", variant="caption"),
                 ui.Text("Credits per $1", variant="caption"),
@@ -141,8 +148,7 @@ async def build_system_pricing(ctx, **kwargs):
                 ui.Text(
                     "The base price charged for an extension function when its developer "
                     "has NOT set an explicit per-function price. Picked by the action's type. "
-                    "This is the function's own fee (the developer earns their revenue share of "
-                    "it); the platform fee above is added on top separately. Applies within ~1 min.",
+                    "Canonical default is 0/0/0 (only explicit developer prices charge). Applies within ~1 min.",
                     variant="caption"),
                 ui.Text("Read actions (view/list/search)", variant="caption"),
                 ui.Input(param_name="read", placeholder="credits"),
@@ -186,15 +192,53 @@ async def build_system_pricing(ctx, **kwargs):
         ],
     ) if _read(coding, CODING_KEYS) else _unread("Coding pricing", CODING_PATH)
 
+    policy_form = ui.Form(
+        action="save_billing_policy",
+        submit_label="Save Billing Policy",
+        defaults={
+            "starter_grant_tokens": int(policy["starter_grant_tokens"]),
+            "starter_unlock_requires_card": bool(policy["starter_unlock_requires_card"]),
+            "topup_credits_rollover": bool(policy["topup_credits_rollover"]),
+            "requires_plan": bool(policy["requires_plan"]),
+        },
+        children=[
+            ui.Section(title="Starter Grant, Card Gate, Rollover & Plan Policy", children=[
+                ui.Text(
+                    "Single canonical source for platform billing policies stored in Auth Gateway unified_config. "
+                    "Applies across signup, top-up, and metered access checks within ~1 min.",
+                    variant="caption",
+                ),
+                ui.Text("Starter grant on verified signup (credits, 0 = disabled)", variant="caption"),
+                ui.Input(param_name="starter_grant_tokens", placeholder="credits"),
+                ui.Toggle(
+                    label="Require a saved card to unlock starter credits",
+                    param_name="starter_unlock_requires_card",
+                    value=bool(policy["starter_unlock_requires_card"]),
+                ),
+                ui.Toggle(
+                    label="Purchased top-up credits roll over indefinitely",
+                    param_name="topup_credits_rollover",
+                    value=bool(policy["topup_credits_rollover"]),
+                ),
+                ui.Toggle(
+                    label="Require active subscription plan for Webbee Code / metered access",
+                    param_name="requires_plan",
+                    value=bool(policy["requires_plan"]),
+                ),
+            ]),
+        ],
+    ) if _read(policy, POLICY_KEYS) else _unread("Billing policy", POLICY_PATH)
+
     return ui.Stack(children=[
         ui.Header("System Pricing", level=3),
         ui.Text(
             "Platform LLM turns bill real provider cost x markup; BYOLLM turns bill pure engine fees "
             "(BYOLLM engine frame + BYOLLM turn minimum) plus any extension function base prices.",
             variant="caption"),
-        ui.Card(title="Platform Fee by Tier (legacy — superseded by per-call LLM & BYOLLM engine fees)", content=fees_form),
-        ui.Card(title="Default Function Prices (base fee — dev revenue-shared)", content=cats_form),
-        ui.Card(title="Credit Rate", content=rate_form),
+        ui.Card(title="Billing Policy (Starter Grant, Card Gate, Rollover & Plan Requirement)", content=policy_form),
         ui.Card(title="Engine & Coding Pricing (LLM markup, MCP frame & BYOLLM fees)", content=coding_form),
+        ui.Card(title="Credit Rate", content=rate_form),
+        ui.Card(title="Default Function Prices (base fee - dev revenue-shared)", content=cats_form),
+        ui.Card(title="Platform Fee by Tier (legacy - superseded by per-call LLM & BYOLLM engine fees)", content=fees_form),
         ui.Card(title="Spend Limit Ceiling (for everyone)", content=_ceiling_form(tenant)),
     ], direction="v", gap=2)

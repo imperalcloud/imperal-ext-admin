@@ -1,8 +1,8 @@
 {
   "manifest_schema_version": 3,
-  "sdk_version": "6.19.2",
+  "sdk_version": "5.9.16",
   "app_id": "admin",
-  "version": "5.31.4",
+  "version": "5.31.5",
   "name": "Admin",
   "description": "Administrative control plane — manage users, roles, RBAC scopes, billing limits, payment plans, extension installs, LLM model configuration, and tenant-wide settings.",
   "icon": "icon.svg",
@@ -17237,6 +17237,221 @@
       "owner_chat_tool": "tool_admin_chat"
     },
     {
+      "name": "save_billing_policy",
+      "description": "Save canonical platform billing policy in Auth Gateway unified_config: starter_grant_tokens, starter_unlock_requires_card, topup_credits_rollover, and requires_plan.",
+      "action_type": "write",
+      "chain_callable": true,
+      "effects": [
+        "update:billing_policy"
+      ],
+      "id_projection": "",
+      "params_schema": {
+        "properties": {
+          "starter_grant_tokens": {
+            "anyOf": [
+              {
+                "maximum": 1000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "One-time starter grant credits on verified signup (0 disables starter grant)",
+            "title": "Starter Grant Tokens"
+          },
+          "starter_unlock_requires_card": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether starter grant unlock requires saving a payment card first (default false)",
+            "title": "Starter Unlock Requires Card"
+          },
+          "topup_credits_rollover": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether purchased top-up credits roll over without expiry (default true)",
+            "title": "Topup Credits Rollover"
+          },
+          "requires_plan": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether metered Webbee Code / workspace work requires an active paid plan (default false)",
+            "title": "Requires Plan"
+          }
+        },
+        "title": "SaveBillingPolicyParams",
+        "type": "object"
+      },
+      "return_schema": {
+        "description": "Receipt for save_billing_policy (kind='billingpolicy').\n\nMirrors PUT /v1/internal/billing/policy response keys verbatim:\n{starter_grant_tokens, starter_unlock_requires_card, topup_credits_rollover,\nrequires_plan, action}.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "kind": {
+            "default": "",
+            "title": "Kind",
+            "type": "string"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subtitle"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Url"
+          },
+          "starter_grant_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Starter Grant Tokens"
+          },
+          "starter_unlock_requires_card": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Starter Unlock Requires Card"
+          },
+          "topup_credits_rollover": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Topup Credits Rollover"
+          },
+          "requires_plan": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Requires Plan"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Action"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "BillingPolicyReceipt",
+        "type": "object",
+        "x-sdl": "entity"
+      },
+      "event": "billing_policy_saved",
+      "background": false,
+      "long_running": false,
+      "scopes": [],
+      "owner_chat_tool": "tool_admin_chat"
+    },
+    {
       "name": "set_spend_limit_ceiling",
       "description": "Set the owner's ceiling on what one turn, one task or one UTC day may spend for everyone, in credits (empty = no ceiling). A user's own lower limit still applies.",
       "action_type": "write",
@@ -19363,6 +19578,1164 @@
       "owner_chat_tool": "tool_admin_chat"
     },
     {
+      "name": "save_plan_config",
+      "description": "Update any field of a billing plan (price, included_tokens, storage_bytes, storage_label, balance_cap, is_public, is_active, credits_rollover, interval, trial_days, discounts, features, limits).",
+      "action_type": "write",
+      "chain_callable": true,
+      "effects": [
+        "update:plan_config"
+      ],
+      "id_projection": "",
+      "params_schema": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Human-readable plan title",
+            "title": "Display Name"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Monthly price in USD",
+            "title": "Price"
+          },
+          "interval": {
+            "anyOf": [
+              {
+                "pattern": "^(monthly|annual|3yr)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Billing interval: monthly, annual, or 3yr",
+            "title": "Interval"
+          },
+          "included_tokens": {
+            "anyOf": [
+              {
+                "maximum": 100000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Monthly included subscription credits",
+            "title": "Included Tokens"
+          },
+          "balance_cap": {
+            "anyOf": [
+              {
+                "maximum": 100000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional subscription balance cap (0 = unlimited)",
+            "title": "Balance Cap"
+          },
+          "storage_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Vault storage quota in bytes",
+            "title": "Storage Bytes"
+          },
+          "storage_label": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Human storage label (e.g. 1 GB, 100 MB)",
+            "title": "Storage Label"
+          },
+          "is_public": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether the plan appears in public pricing",
+            "title": "Is Public"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether the plan is active",
+            "title": "Is Active"
+          },
+          "credits_rollover": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether unused monthly subscription credits roll over",
+            "title": "Credits Rollover"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "maximum": 1000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Display sort order",
+            "title": "Sort Order"
+          },
+          "trial_days": {
+            "anyOf": [
+              {
+                "maximum": 365,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Trial length in days (0 = no trial)",
+            "title": "Trial Days"
+          },
+          "topup_rate": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "USD per 1 credit for top-ups (e.g. 0.001)",
+            "title": "Topup Rate"
+          },
+          "discount_annual": {
+            "anyOf": [
+              {
+                "maximum": 0.95,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Annual discount fraction (0..0.95)",
+            "title": "Discount Annual"
+          },
+          "discount_3yr": {
+            "anyOf": [
+              {
+                "maximum": 0.95,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "3-year discount fraction (0..0.95)",
+            "title": "Discount 3Yr"
+          },
+          "features": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Feature flags object or JSON string",
+            "title": "Features"
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Plan limits object or JSON string",
+            "title": "Limits"
+          },
+          "plan_id": {
+            "description": "Target plan id or canonical plan name",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Plan Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id"
+        ],
+        "title": "SavePlanConfigParams",
+        "type": "object"
+      },
+      "return_schema": {
+        "description": "Receipt for save_plan_config / create_plan (kind='planconfig').\n\nMirrors PUT /v1/internal/billing/plans/{plan_id} and\nPOST /v1/internal/billing/plans response keys verbatim.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "kind": {
+            "default": "",
+            "title": "Kind",
+            "type": "string"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subtitle"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Url"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Display Name"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Price"
+          },
+          "interval": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Interval"
+          },
+          "included_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Included Tokens"
+          },
+          "balance_cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Balance Cap"
+          },
+          "storage_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Storage Bytes"
+          },
+          "storage_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Storage Label"
+          },
+          "is_public": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Is Public"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Is Active"
+          },
+          "credits_rollover": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Credits Rollover"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sort Order"
+          },
+          "trial_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Trial Days"
+          },
+          "topup_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Topup Rate"
+          },
+          "discount_annual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Discount Annual"
+          },
+          "discount_3yr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Discount 3Yr"
+          },
+          "features": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Features"
+          },
+          "limits": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Limits"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Action"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "PlanConfigReceipt",
+        "type": "object",
+        "x-sdl": "entity"
+      },
+      "event": "plan_config_saved",
+      "background": false,
+      "long_running": false,
+      "scopes": [],
+      "owner_chat_tool": "tool_admin_chat"
+    },
+    {
+      "name": "create_plan",
+      "description": "Create a new billing plan in the canonical plans table via Auth Gateway.",
+      "action_type": "write",
+      "chain_callable": true,
+      "effects": [
+        "create:plan_config"
+      ],
+      "id_projection": "",
+      "params_schema": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Human-readable plan title",
+            "title": "Display Name"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Monthly price in USD",
+            "title": "Price"
+          },
+          "interval": {
+            "anyOf": [
+              {
+                "pattern": "^(monthly|annual|3yr)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Billing interval: monthly, annual, or 3yr",
+            "title": "Interval"
+          },
+          "included_tokens": {
+            "anyOf": [
+              {
+                "maximum": 100000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Monthly included subscription credits",
+            "title": "Included Tokens"
+          },
+          "balance_cap": {
+            "anyOf": [
+              {
+                "maximum": 100000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional subscription balance cap (0 = unlimited)",
+            "title": "Balance Cap"
+          },
+          "storage_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Vault storage quota in bytes",
+            "title": "Storage Bytes"
+          },
+          "storage_label": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Human storage label (e.g. 1 GB, 100 MB)",
+            "title": "Storage Label"
+          },
+          "is_public": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether the plan appears in public pricing",
+            "title": "Is Public"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether the plan is active",
+            "title": "Is Active"
+          },
+          "credits_rollover": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether unused monthly subscription credits roll over",
+            "title": "Credits Rollover"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "maximum": 1000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Display sort order",
+            "title": "Sort Order"
+          },
+          "trial_days": {
+            "anyOf": [
+              {
+                "maximum": 365,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Trial length in days (0 = no trial)",
+            "title": "Trial Days"
+          },
+          "topup_rate": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "USD per 1 credit for top-ups (e.g. 0.001)",
+            "title": "Topup Rate"
+          },
+          "discount_annual": {
+            "anyOf": [
+              {
+                "maximum": 0.95,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Annual discount fraction (0..0.95)",
+            "title": "Discount Annual"
+          },
+          "discount_3yr": {
+            "anyOf": [
+              {
+                "maximum": 0.95,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "3-year discount fraction (0..0.95)",
+            "title": "Discount 3Yr"
+          },
+          "features": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Feature flags object or JSON string",
+            "title": "Features"
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Plan limits object or JSON string",
+            "title": "Limits"
+          },
+          "name": {
+            "description": "Unique canonical plan slug (e.g. vault_25gb)",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CreatePlanParams",
+        "type": "object"
+      },
+      "return_schema": {
+        "description": "Receipt for save_plan_config / create_plan (kind='planconfig').\n\nMirrors PUT /v1/internal/billing/plans/{plan_id} and\nPOST /v1/internal/billing/plans response keys verbatim.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "kind": {
+            "default": "",
+            "title": "Kind",
+            "type": "string"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subtitle"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Url"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Display Name"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Price"
+          },
+          "interval": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Interval"
+          },
+          "included_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Included Tokens"
+          },
+          "balance_cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Balance Cap"
+          },
+          "storage_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Storage Bytes"
+          },
+          "storage_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Storage Label"
+          },
+          "is_public": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Is Public"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Is Active"
+          },
+          "credits_rollover": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Credits Rollover"
+          },
+          "sort_order": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sort Order"
+          },
+          "trial_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Trial Days"
+          },
+          "topup_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Topup Rate"
+          },
+          "discount_annual": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Discount Annual"
+          },
+          "discount_3yr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Discount 3Yr"
+          },
+          "features": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Features"
+          },
+          "limits": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Limits"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Action"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "PlanConfigReceipt",
+        "type": "object",
+        "x-sdl": "entity"
+      },
+      "event": "plan_created",
+      "background": false,
+      "long_running": false,
+      "scopes": [],
+      "owner_chat_tool": "tool_admin_chat"
+    },
+    {
       "name": "get_user_billing_mode",
       "description": "Show HOW a user's subscription settles: by card, manually/by invoice, or free — plus any contract amount, whether a card is required, and when the period ends. Use for: how does this customer pay, does this user need a card, enterprise billing arrangement.",
       "action_type": "read",
@@ -20111,7 +21484,7 @@
         "type": "object"
       },
       "return_schema": {
-        "description": "payment_test_connection return shape — a single connection-test entity\n(kind='paymenttest').\n\nField names match the REAL runtime keys verbatim (verified vs\nhandlers_payment.fn_payment_test_connection): {connected, currency, amount}.\nid = title = 'payment_test'.",
+        "description": "payment_test_connection return shape - a single connection-test entity\n(kind='paymenttest').\n\nField names match the REAL runtime keys verbatim (verified vs\nhandlers_payment.fn_payment_test_connection): {connected, currency, amount}.\nid = title = 'payment_test'.",
         "properties": {
           "id": {
             "anyOf": [
@@ -26818,9 +28191,7 @@
       "tree": {},
       "icon": "KeyRound",
       "refresh": "manual",
-      "center_overlay": false,
-      "stale_while_revalidate": true,
-      "cache_ttl": 60
+      "center_overlay": false
     },
     {
       "panel_id": "sidebar",
@@ -26829,9 +28200,7 @@
       "tree": {},
       "icon": "Shield",
       "refresh": "manual",
-      "center_overlay": false,
-      "stale_while_revalidate": true,
-      "cache_ttl": 60
+      "center_overlay": false
     },
     {
       "panel_id": "tools",
@@ -26840,9 +28209,7 @@
       "tree": {},
       "icon": "LayoutDashboard",
       "refresh": "manual",
-      "center_overlay": true,
-      "stale_while_revalidate": true,
-      "cache_ttl": 60
+      "center_overlay": true
     }
   ]
 }

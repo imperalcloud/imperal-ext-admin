@@ -170,7 +170,7 @@ class PaymentConfigRecord(sdl.Entity):
 
 
 class PaymentTestResultRecord(sdl.Entity):
-    """payment_test_connection return shape — a single connection-test entity
+    """payment_test_connection return shape - a single connection-test entity
     (kind='paymenttest').
 
     Field names match the REAL runtime keys verbatim (verified vs
@@ -187,4 +187,63 @@ class PaymentTestResultRecord(sdl.Entity):
             data.setdefault("id", "payment_test")
             data.setdefault("title", "payment_test")
             data.setdefault("kind", "paymenttest")
+        return data
+
+
+# --- canonical billing policy & full plan CRUD ---
+
+class BillingPolicyReceipt(sdl.Entity):
+    """Receipt for save_billing_policy (kind='billingpolicy').
+
+    Mirrors PUT /v1/internal/billing/policy response keys verbatim:
+    {starter_grant_tokens, starter_unlock_requires_card, topup_credits_rollover,
+    requires_plan, action}."""
+    starter_grant_tokens: Optional[int] = None
+    starter_unlock_requires_card: Optional[bool] = None
+    topup_credits_rollover: Optional[bool] = None
+    requires_plan: Optional[bool] = None
+    action: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _sdl_canon(cls, data):
+        if isinstance(data, dict):
+            data["id"] = data.get("id") or "billing_policy"
+            data.setdefault("title", "Billing Policy")
+            data.setdefault("kind", "billingpolicy")
+        return data
+
+
+class PlanConfigReceipt(sdl.Entity):
+    """Receipt for save_plan_config / create_plan (kind='planconfig').
+
+    Mirrors PUT /v1/internal/billing/plans/{plan_id} and
+    POST /v1/internal/billing/plans response keys verbatim."""
+    name: Optional[str] = None
+    display_name: Optional[str] = None
+    price: Optional[float] = None
+    interval: Optional[str] = None
+    included_tokens: Optional[int] = None
+    balance_cap: Optional[int] = None
+    storage_bytes: Optional[int] = None
+    storage_label: Optional[str] = None
+    is_public: Optional[bool] = None
+    is_active: Optional[bool] = None
+    credits_rollover: Optional[bool] = None
+    sort_order: Optional[int] = None
+    trial_days: Optional[int] = None
+    topup_rate: Optional[float] = None
+    discount_annual: Optional[float] = None
+    discount_3yr: Optional[float] = None
+    features: Optional[Any] = None
+    limits: Optional[Any] = None
+    action: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _sdl_canon(cls, data):
+        if isinstance(data, dict):
+            data["id"] = str(data.get("id") or data.get("name") or "plan")
+            data.setdefault("title", data.get("display_name") or data.get("name") or "Plan")
+            data.setdefault("kind", "planconfig")
         return data

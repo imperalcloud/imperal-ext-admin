@@ -182,6 +182,17 @@ async def _admin_put(path: str, body: dict, acting: str = "", timeout: float = 5
     return resp
 
 
+async def _admin_post(path: str, body: dict, acting: str = "", timeout: float = 5.0):
+    headers = {"X-Service-Token": AUTH_SERVICE_TOKEN}
+    if acting:
+        headers["X-Acting-User"] = acting
+    async with shared_http(timeout=timeout) as client:
+        resp = await client.post(f"{AUTH_GW.rstrip('/')}{path}", json=body, headers=headers)
+    if resp.status_code < 400:
+        _wrote()
+    return resp
+
+
 async def _admin_put_checked(path: str, body: dict, acting: str = "", timeout: float = 5.0,
                              forbidden_message: str = "admin role required") -> tuple[dict | None, str | None]:
     try:
@@ -426,7 +437,7 @@ SYSTEM_PROMPT = (_Path(__file__).parent / "system_prompt.txt").read_text()
 
 ext = Extension(
     "admin",
-    version="5.31.4",
+    version="5.31.5",
     system=True,
     capabilities=[
         # User CRUD (create/update/deactivate/delete/limits/attributes)

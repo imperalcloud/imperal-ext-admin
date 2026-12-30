@@ -12,9 +12,11 @@ from panels_llm_form_progress import PROGRESS_FIELDS, progress_defaults
 
 FULL = {"/platform-fees": {"economy": 60, "standard": 250, "premium": 2200, "byollm": 60},
         "/token-rate": {"token_rate": 1000},
-        "/category-defaults": {"read": 1, "write": 5, "destructive": 10},
-        "/coding-pricing": {"markup": 1.4, "credits_per_dollar": 1000, "min_charge": 0, "grace_cap": 1000,
-                            "low_warn_threshold": 500, "mcp_frame": 25, "byollm_frame": 25, "byollm_turn_min": 5}}
+        "/category-defaults": {"read": 0, "write": 0, "destructive": 0},
+        "/coding-pricing": {"markup": 1.4, "credits_per_dollar": 1000, "min_charge": 0, "grace_cap": 2000,
+                            "low_warn_threshold": 5000, "mcp_frame": 25, "byollm_frame": 25, "byollm_turn_min": 5},
+        "/policy": {"starter_grant_tokens": 3000, "starter_unlock_requires_card": False,
+                    "topup_credits_rollover": True, "requires_plan": False}}
 
 
 def _nodes(node, out):
@@ -41,7 +43,12 @@ async def test_every_price_shown_is_the_gateways_own(monkeypatch):
     coding = next(f for f in forms if f.props["action"] == "save_coding_pricing")
     assert coding.props["defaults"]["mcp_frame"] == 25 and coding.props["defaults"]["markup"] == 1.4
     assert coding.props["defaults"]["byollm_frame"] == 25 and coding.props["defaults"]["byollm_turn_min"] == 5
-    assert len(forms) == 4
+    policy = next(f for f in forms if f.props["action"] == "save_billing_policy")
+    assert policy.props["defaults"]["starter_grant_tokens"] == 3000
+    assert policy.props["defaults"]["starter_unlock_requires_card"] is False
+    assert policy.props["defaults"]["topup_credits_rollover"] is True
+    assert policy.props["defaults"]["requires_plan"] is False
+    assert len(forms) == 5
 
 
 @pytest.mark.asyncio
@@ -49,7 +56,7 @@ async def test_a_part_the_gateway_did_not_answer_has_no_form_to_save(monkeypatch
     _answers(monkeypatch, {k: v for k, v in FULL.items() if k != "/coding-pricing"})
     nodes = _nodes(await psp.build_system_pricing(None), [])
     actions = {n.props["action"] for n in nodes if getattr(n, "type", "") == "Form"}
-    assert "save_coding_pricing" not in actions and len(actions) == 3
+    assert "save_coding_pricing" not in actions and len(actions) == 4
     assert any(getattr(n, "type", "") == "Alert" and "not read" in n.props.get("title", "") for n in nodes)
 
 
