@@ -47,6 +47,8 @@ from panels_payouts import build_payouts
 from panels_pricing import build_pricing
 from panels_system_pricing import build_system_pricing
 from panels_voice import build_voice
+from panels_image import build_image_generation
+from panels_voice_gen import build_voice_generation
 from panels_plans import build_plans
 from panels_proof_policy import build_proof_policy
 
@@ -73,6 +75,8 @@ _SECTIONS = [
     {"id": "system_pricing", "label": "System Pricing", "icon": "Coins"},
     {"id": "plans",          "label": "Plans",          "icon": "Layers"},
     {"id": "voice",          "label": "Voice",          "icon": "Mic"},
+    {"id": "image_gen",      "label": "Image Gen",      "icon": "Image"},
+    {"id": "voice_gen",      "label": "Voice Gen",      "icon": "AudioLines"},
     {"id": "app_review",     "label": "App Review",     "icon": "ClipboardCheck"},
     {"id": "payouts",    "label": "Payouts",     "icon": "Banknote"},
     {"id": "payment",    "label": "Payment",     "icon": "CreditCard"},
@@ -158,6 +162,8 @@ _BUILDERS = {
     "system_pricing":    build_system_pricing,
     "plans":             build_plans,
     "voice":             build_voice,
+    "image_gen":         build_image_generation,
+    "voice_gen":         build_voice_generation,
     "ext_settings":      build_ext_settings,
     "ext_access_policy": build_ext_access_policy,
     "ext_users":         build_ext_users,

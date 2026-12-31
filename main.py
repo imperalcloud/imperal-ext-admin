@@ -33,6 +33,10 @@ import handlers_spend_limits    # noqa: F401  # the owner's spend limit ceiling 
 import panels_system_pricing    # noqa: F401  # System Pricing panel
 import handlers_voice          # noqa: F401  # Voice: pricing/master/role-access handlers
 import panels_voice            # noqa: F401  # Voice panel
+import handlers_image          # noqa: F401  # Image Generation: provider/model/pricing/master handlers
+import panels_image            # noqa: F401  # Image Generation panel
+import handlers_voice_gen      # noqa: F401  # Voice Generation: provider/model/voice/pricing/master handlers
+import panels_voice_gen        # noqa: F401  # Voice Generation panel
 import handlers_billing        # noqa: F401
 import handlers_plans          # noqa: F401  # Full plan CRUD (price, credits, storage, caps, rollover, public/active)
 import handlers_billing_mode   # noqa: F401  # Manual billing control: HOW/WHEN a customer pays (card|manual|free, contract amount)

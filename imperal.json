@@ -1,6 +1,6 @@
 {
   "manifest_schema_version": 3,
-  "sdk_version": "5.9.16",
+  "sdk_version": "6.22.0",
   "app_id": "admin",
   "version": "5.31.5",
   "name": "Admin",
@@ -14047,14 +14047,14 @@
           },
           "voice_guide_model": {
             "default": "",
-            "description": "Voice Guide model (purpose=voice_guide): reads live voice messages (voice_mode=live) before the turn starts. Blank = Entry Judge -> Judge model.",
-            "title": "Voice Guide Model",
+            "description": "Webbee Live Voice model (purpose=voice_guide): reads live voice messages (voice_mode=live) before the turn starts. Blank = Entry Judge -> Judge model.",
+            "title": "Webbee Live Voice Model",
             "type": "string"
           },
           "voice_guide_provider": {
             "default": "",
-            "description": "Voice Guide provider (inferred from the model id when left blank)",
-            "title": "Voice Guide Provider",
+            "description": "Webbee Live Voice provider (inferred from the model id when left blank)",
+            "title": "Webbee Live Voice Provider",
             "type": "string"
           },
           "conversational_model": {
@@ -15453,26 +15453,26 @@
           },
           "purpose_voice_guide_temperature": {
             "default": "",
-            "description": "Per-purpose temperature for the live voice guide",
-            "title": "Purpose Voice Guide Temperature",
+            "description": "Per-purpose temperature for Webbee Live Voice",
+            "title": "Webbee Live Voice Temperature",
             "type": "string"
           },
           "purpose_voice_guide_top_p": {
             "default": "",
-            "description": "Per-purpose top_p for the live voice guide",
-            "title": "Purpose Voice Guide Top P",
+            "description": "Per-purpose top_p for Webbee Live Voice",
+            "title": "Webbee Live Voice Top P",
             "type": "string"
           },
           "purpose_voice_guide_presence_penalty": {
             "default": "",
-            "description": "Per-purpose presence_penalty for the live voice guide",
-            "title": "Purpose Voice Guide Presence Penalty",
+            "description": "Per-purpose presence_penalty for Webbee Live Voice",
+            "title": "Webbee Live Voice Presence Penalty",
             "type": "string"
           },
           "purpose_voice_guide_frequency_penalty": {
             "default": "",
-            "description": "Per-purpose frequency_penalty for the live voice guide",
-            "title": "Purpose Voice Guide Frequency Penalty",
+            "description": "Per-purpose frequency_penalty for Webbee Live Voice",
+            "title": "Webbee Live Voice Frequency Penalty",
             "type": "string"
           },
           "purpose_conversational_temperature": {
@@ -18186,6 +18186,544 @@
         "type": "object"
       },
       "event": "plan_feature_set",
+      "background": false,
+      "long_running": false,
+      "scopes": [],
+      "owner_chat_tool": "tool_admin_chat"
+    },
+    {
+      "name": "save_image_costs",
+      "description": "Save Image Generation billing mode and custom pricing (provider_cost with floor + reference USD cost, or flat fixed_credits per image) to Auth Gateway unified_config.",
+      "action_type": "write",
+      "chain_callable": true,
+      "effects": [
+        "update:image_costs"
+      ],
+      "id_projection": "",
+      "params_schema": {
+        "properties": {
+          "billing_mode": {
+            "default": "provider_cost",
+            "description": "Billing mode: 'provider_cost' (real/estimated provider USD cost x system markup, with floor_credits minimum) or 'fixed' (flat fixed_credits per generated image).",
+            "pattern": "^(provider_cost|fixed)$",
+            "title": "Billing Mode",
+            "type": "string"
+          },
+          "floor_credits": {
+            "anyOf": [
+              {
+                "maximum": 1000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Minimum credits per generated image in provider_cost mode (floor).",
+            "title": "Floor Credits"
+          },
+          "fixed_credits": {
+            "anyOf": [
+              {
+                "maximum": 1000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Flat custom credit price per generated image in fixed mode.",
+            "title": "Fixed Credits"
+          },
+          "cost_usd_per_image": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Reference provider USD cost per image when the provider does not return exact cost.",
+            "title": "Cost Usd Per Image"
+          }
+        },
+        "title": "SaveImageCostsParams",
+        "type": "object"
+      },
+      "return_schema": {
+        "properties": {
+          "action": {
+            "default": "saved",
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "title": "_Receipt",
+        "type": "object"
+      },
+      "event": "image_costs_saved",
+      "background": false,
+      "long_running": false,
+      "scopes": [],
+      "owner_chat_tool": "tool_admin_chat"
+    },
+    {
+      "name": "save_image_provider",
+      "description": "Save the platform Image Generation provider, model, base URL, output defaults (size, aspect_ratio, quality, style, format), and per-turn/daily limits. API key is configured separately via Admin > Secrets (image_api_key).",
+      "action_type": "write",
+      "chain_callable": true,
+      "effects": [
+        "update:image_provider"
+      ],
+      "id_projection": "",
+      "params_schema": {
+        "properties": {
+          "api": {
+            "default": "openai",
+            "description": "Provider format: 'openai' (OpenAI / OpenAI-compatible Images API), 'gemini' (Google Gemini/Imagen), or 'openrouter'.",
+            "pattern": "^(openai|gemini|openrouter)$",
+            "title": "Api",
+            "type": "string"
+          },
+          "base_url": {
+            "default": "",
+            "description": "Custom provider base URL (https). Leave blank to use the provider's canonical endpoint.",
+            "title": "Base Url",
+            "type": "string"
+          },
+          "model": {
+            "default": "",
+            "description": "Selected model ID (e.g. gpt-image-1, dall-e-3, gemini-2.5-flash-image, imagen-3.0-generate-002).",
+            "title": "Model",
+            "type": "string"
+          },
+          "custom_model": {
+            "default": "",
+            "description": "Optional custom model ID typed by hand; overrides 'model' when provided.",
+            "title": "Custom Model",
+            "type": "string"
+          },
+          "default_size": {
+            "default": "1024x1024",
+            "description": "Default output dimensions for OpenAI-compatible models.",
+            "pattern": "^(512x512|1024x1024|1536x1024|1024x1536|1792x1024|1024x1792)$",
+            "title": "Default Size",
+            "type": "string"
+          },
+          "default_aspect_ratio": {
+            "default": "1:1",
+            "description": "Default aspect ratio for Gemini/Imagen and OpenRouter models.",
+            "pattern": "^(1:1|16:9|9:16|4:3|3:4)$",
+            "title": "Default Aspect Ratio",
+            "type": "string"
+          },
+          "default_quality": {
+            "default": "auto",
+            "description": "Default image quality preset.",
+            "pattern": "^(auto|low|medium|high|standard|hd)$",
+            "title": "Default Quality",
+            "type": "string"
+          },
+          "default_style": {
+            "default": "",
+            "description": "Optional default style preset (supported by DALL-E 3 / compatible models).",
+            "pattern": "^(|vivid|natural)$",
+            "title": "Default Style",
+            "type": "string"
+          },
+          "output_format": {
+            "default": "png",
+            "description": "Default output image format.",
+            "pattern": "^(png|jpeg|webp)$",
+            "title": "Output Format",
+            "type": "string"
+          },
+          "allow_user_override": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether Webbee/user tool arguments may override default size, aspect_ratio, quality, or style.",
+            "title": "Allow User Override"
+          },
+          "max_per_turn": {
+            "anyOf": [
+              {
+                "maximum": 10,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Maximum images generated in a single turn (1..10).",
+            "title": "Max Per Turn"
+          },
+          "max_per_day": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Maximum images generated per user per UTC day (0 = unlimited).",
+            "title": "Max Per Day"
+          }
+        },
+        "title": "SaveImageProviderParams",
+        "type": "object"
+      },
+      "return_schema": {
+        "properties": {
+          "action": {
+            "default": "saved",
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "title": "_Receipt",
+        "type": "object"
+      },
+      "event": "image_provider_saved",
+      "background": false,
+      "long_running": false,
+      "scopes": [],
+      "owner_chat_tool": "tool_admin_chat"
+    },
+    {
+      "name": "save_image_enabled",
+      "description": "Turn platform Image Generation ON or OFF globally.",
+      "action_type": "write",
+      "chain_callable": true,
+      "effects": [
+        "update:image_settings"
+      ],
+      "id_projection": "",
+      "params_schema": {
+        "properties": {
+          "enabled": {
+            "description": "Global image generation master-switch (false disables generate_image platform-wide).",
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "SaveImageEnabledParams",
+        "type": "object"
+      },
+      "return_schema": {
+        "properties": {
+          "action": {
+            "default": "saved",
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "title": "_Receipt",
+        "type": "object"
+      },
+      "event": "image_enabled_saved",
+      "background": false,
+      "long_running": false,
+      "scopes": [],
+      "owner_chat_tool": "tool_admin_chat"
+    },
+    {
+      "name": "save_voice_gen_costs",
+      "description": "Save Voice Generation billing mode and custom pricing (provider_cost with floor + USD per 1k chars, or flat fixed_credits per clip) to Auth Gateway unified_config.",
+      "action_type": "write",
+      "chain_callable": true,
+      "effects": [
+        "update:voice_gen_costs"
+      ],
+      "id_projection": "",
+      "params_schema": {
+        "properties": {
+          "billing_mode": {
+            "default": "provider_cost",
+            "description": "Billing mode: 'provider_cost' (real/estimated provider USD cost per 1k chars x system markup, with floor_credits minimum) or 'fixed' (flat fixed_credits per generated audio clip).",
+            "pattern": "^(provider_cost|fixed)$",
+            "title": "Billing Mode",
+            "type": "string"
+          },
+          "floor_credits": {
+            "anyOf": [
+              {
+                "maximum": 1000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Minimum credits per generated audio clip in provider_cost mode (floor).",
+            "title": "Floor Credits"
+          },
+          "fixed_credits": {
+            "anyOf": [
+              {
+                "maximum": 1000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Flat custom credit price per generated audio clip in fixed mode.",
+            "title": "Fixed Credits"
+          },
+          "cost_usd_per_1k_chars": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Reference provider USD cost per 1,000 input characters when exact cost is not returned.",
+            "title": "Cost Usd Per 1K Chars"
+          }
+        },
+        "title": "SaveVoiceGenCostsParams",
+        "type": "object"
+      },
+      "return_schema": {
+        "properties": {
+          "action": {
+            "default": "saved",
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "title": "_Receipt",
+        "type": "object"
+      },
+      "event": "voice_gen_costs_saved",
+      "background": false,
+      "long_running": false,
+      "scopes": [],
+      "owner_chat_tool": "tool_admin_chat"
+    },
+    {
+      "name": "save_voice_gen_provider",
+      "description": "Save platform Voice Generation provider, model, base URL, default voice/format/speed/instructions, and character/turn/daily limits. API key is managed in Admin > Secrets (voice_gen_api_key or voice_api_key).",
+      "action_type": "write",
+      "chain_callable": true,
+      "effects": [
+        "update:voice_gen_provider"
+      ],
+      "id_projection": "",
+      "params_schema": {
+        "properties": {
+          "api": {
+            "default": "openai",
+            "description": "Provider format: 'openai', 'gemini', 'elevenlabs', or 'openrouter'.",
+            "pattern": "^(openai|gemini|elevenlabs|openrouter)$",
+            "title": "Api",
+            "type": "string"
+          },
+          "base_url": {
+            "default": "",
+            "description": "Custom provider base URL (https). Leave blank to use the provider's canonical endpoint.",
+            "title": "Base Url",
+            "type": "string"
+          },
+          "model": {
+            "default": "",
+            "description": "Selected model ID (e.g. gpt-4o-mini-tts, tts-1-hd, gemini-2.5-flash-preview-tts).",
+            "title": "Model",
+            "type": "string"
+          },
+          "custom_model": {
+            "default": "",
+            "description": "Optional custom model ID typed by hand; overrides 'model' when provided.",
+            "title": "Custom Model",
+            "type": "string"
+          },
+          "default_voice": {
+            "default": "alloy",
+            "description": "Default voice ID used when the tool call does not specify a voice.",
+            "title": "Default Voice",
+            "type": "string"
+          },
+          "voices_csv": {
+            "default": "",
+            "description": "Optional comma-separated list of allowed voices (leave blank for provider defaults).",
+            "title": "Voices Csv",
+            "type": "string"
+          },
+          "default_format": {
+            "default": "mp3",
+            "description": "Default audio output format.",
+            "pattern": "^(mp3|opus|wav|aac|flac)$",
+            "title": "Default Format",
+            "type": "string"
+          },
+          "default_speed": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 0.25,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Default speaking speed multiplier (0.25..4.0).",
+            "title": "Default Speed"
+          },
+          "default_instructions": {
+            "default": "",
+            "description": "Optional default voice style / speaking instructions passed to compatible models.",
+            "title": "Default Instructions",
+            "type": "string"
+          },
+          "allow_user_override": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether Webbee/user tool arguments may override default voice, format, speed, or instructions.",
+            "title": "Allow User Override"
+          },
+          "max_chars": {
+            "anyOf": [
+              {
+                "maximum": 20000,
+                "minimum": 100,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Maximum input text length per voice generation call (100..20000 chars).",
+            "title": "Max Chars"
+          },
+          "max_per_turn": {
+            "anyOf": [
+              {
+                "maximum": 10,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Maximum audio clips generated in a single turn (1..10).",
+            "title": "Max Per Turn"
+          },
+          "max_per_day": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Maximum audio clips generated per user per UTC day (0 = unlimited).",
+            "title": "Max Per Day"
+          }
+        },
+        "title": "SaveVoiceGenProviderParams",
+        "type": "object"
+      },
+      "return_schema": {
+        "properties": {
+          "action": {
+            "default": "saved",
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "title": "_Receipt",
+        "type": "object"
+      },
+      "event": "voice_gen_provider_saved",
+      "background": false,
+      "long_running": false,
+      "scopes": [],
+      "owner_chat_tool": "tool_admin_chat"
+    },
+    {
+      "name": "save_voice_gen_enabled",
+      "description": "Turn platform Voice Generation (generate_voice) ON or OFF globally.",
+      "action_type": "write",
+      "chain_callable": true,
+      "effects": [
+        "update:voice_gen_settings"
+      ],
+      "id_projection": "",
+      "params_schema": {
+        "properties": {
+          "enabled": {
+            "description": "Global voice generation master-switch (false disables generate_voice platform-wide).",
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "SaveVoiceGenEnabledParams",
+        "type": "object"
+      },
+      "return_schema": {
+        "properties": {
+          "action": {
+            "default": "saved",
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "title": "_Receipt",
+        "type": "object"
+      },
+      "event": "voice_gen_enabled_saved",
       "background": false,
       "long_running": false,
       "scopes": [],
@@ -28181,18 +28719,25 @@
       "write_mode": "user",
       "max_bytes": 400,
       "scope": "app"
+    },
+    {
+      "name": "image_api_key",
+      "description": "API key for the Image Generation provider (OpenAI, Gemini/Imagen, or OpenRouter). Used exclusively by platform image generation.",
+      "required": false,
+      "write_mode": "user",
+      "max_bytes": 400,
+      "scope": "app"
+    },
+    {
+      "name": "voice_gen_api_key",
+      "description": "Optional dedicated API key for platform Voice Generation (generate_voice). Leave empty to reuse voice_tts_api_key / voice_api_key.",
+      "required": false,
+      "write_mode": "user",
+      "max_bytes": 400,
+      "scope": "app"
     }
   ],
   "panels": [
-    {
-      "panel_id": "secrets",
-      "slot": "right",
-      "title": "Secrets",
-      "tree": {},
-      "icon": "KeyRound",
-      "refresh": "manual",
-      "center_overlay": false
-    },
     {
       "panel_id": "sidebar",
       "slot": "left",
@@ -28200,7 +28745,9 @@
       "tree": {},
       "icon": "Shield",
       "refresh": "manual",
-      "center_overlay": false
+      "center_overlay": false,
+      "stale_while_revalidate": true,
+      "cache_ttl": 60
     },
     {
       "panel_id": "tools",
@@ -28209,7 +28756,9 @@
       "tree": {},
       "icon": "LayoutDashboard",
       "refresh": "manual",
-      "center_overlay": true
+      "center_overlay": true,
+      "stale_while_revalidate": true,
+      "cache_ttl": 60
     }
   ]
 }

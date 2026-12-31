@@ -51,7 +51,7 @@ async def build_voice_guide_card(ctx) -> object:
             f"(recommended default: {DEFAULT_VOICE_GUIDE_MODEL}).",
             variant="caption",
         ),
-        ui.Text("Voice Guide model", variant="caption"),
+        ui.Text("Live Voice Webbee model", variant="caption"),
         ui.Select(
             options=options,
             value=current,
@@ -62,11 +62,11 @@ async def build_voice_guide_card(ctx) -> object:
 
     status = current or f"inherits Entry Judge ({entry_model or 'default'})"
     return ui.Card(
-        title=f"Voice Guide (live conversations)  ·  {status}",
+        title=f"Live Voice Webbee (live conversations)  ·  {status}",
         content=ui.Stack(direction="v", gap=1, children=[
             ui.Form(
                 action="save_llm_config",
-                submit_label="Save Voice Guide",
+                submit_label="Save Live Voice Model",
                 defaults={"voice_guide_model": current},
                 children=children,
             ),

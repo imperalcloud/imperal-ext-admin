@@ -276,7 +276,7 @@ async def test_page_shows_streaming_controls_unpriced_warning_and_voice_guide(mo
     assert "streaming_mode" in text and "chunk_ms" in text
     assert "No price set for openai/gpt-transcribe" in text
     assert "No price set for gpt-4o-mini" not in text          # disabled speechify does not warn
-    assert "Voice Guide (live conversations)" in text
+    assert "Live Voice Webbee (live conversations)" in text
     assert "google/gemini-4-hydrogen" in text
     assert "provider cost × 1.4x" in text
     assert "Minimum charge per voice call (credits)" in text
@@ -296,6 +296,6 @@ def test_llm_config_points_voice_guide_to_voice_section():
     )
     text = _plain(node)
     assert "Configured in Admin → Voice" in text
-    assert "Configure Voice Guide in Voice" in text
+    assert "Configure Live Voice Webbee in Voice" in text
     assert "google/gemini-4-hydrogen" in text
 

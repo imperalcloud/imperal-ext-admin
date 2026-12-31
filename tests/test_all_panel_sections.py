@@ -34,6 +34,8 @@ PANEL_SECTIONS = [
     ("system_pricing", {}),
     ("plans", {}),
     ("voice", {}),
+    ("image_gen", {}),
+    ("voice_gen", {}),
     ("ext_settings", {"app_id": "notes"}),
     ("ext_access_policy", {"app_id": "notes"}),
     ("ext_users", {"app_id": "notes"}),
@@ -75,6 +77,9 @@ async def test_every_admin_panel_section_renders_cleanly():
         "panels_sections",
         "panels_user_profile",
         "panels_voice",
+        "panels_voice_guide",
+        "panels_image",
+        "panels_voice_gen",
     ]
 
     patches = [patch(f"{mod}._gw_request", new=mock_gw) for mod in modules_with_gw]

@@ -138,7 +138,7 @@ async def build_voice(ctx, run_test: str = "", **kwargs):
     return ui.Stack(direction="v", gap=2, children=[
         ui.Header("Voice", level=3),
         ui.Text("Configure voice keys, speech recognition (including live streaming), spoken replies, "
-                "the dedicated Voice Guide model for live conversations, billing minimums, and role access.",
+                "the dedicated Live Voice Webbee model for live conversations, billing minimums, and role access.",
                 variant="caption"),
         ui.Header("Providers, models & live voice", level=4),
         *provider,

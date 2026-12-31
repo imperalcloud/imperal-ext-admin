@@ -82,7 +82,7 @@ _PURPOSE_MODELS: list[tuple[str, str, str]] = [
      "talk or work, which apps and tools, what it is about -- the frame is then built of that alone. It runs on "
      "EVERY message and its answer is short and structured: pick a fast, cheap, accurate model. Blank = the "
      "Judge model above."),
-    ("voice_guide", "Voice Guide · Live Voice Conversation",
+    ("voice_guide", "Live Voice Webbee · Live Voice Conversation",
      "Reads spoken messages in Live Conversation (voice_mode=live, purpose=voice_guide) for ultra-low-latency "
      "spoken answers and openings. Pick a very fast model (default: google/gemini-4-hydrogen via OpenRouter). "
      "Blank = the Entry Judge model above (then Judge)."),
@@ -489,7 +489,7 @@ def build_llm_form(
                     ),
                 ], gap=0),
                 ui.Button(
-                    label="Configure Voice Guide in Voice",
+                    label="Configure Live Voice Webbee in Voice",
                     variant="ghost",
                     size="sm",
                     on_click=ui.Call("__panel__tools", active="voice", section=""),

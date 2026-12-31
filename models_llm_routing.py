@@ -35,7 +35,7 @@ PURPOSE_SLOTS: tuple[tuple[str, str], ...] = (
     ("chain_narrative", "Chain Narrator · final multi-step reply"),
     ("judge",           "Judge · truth door, step review, Gate 6"),
     ("entry",           "Entry Judge · reads every message before the turn starts"),
-    ("voice_guide",     "Voice Guide · live voice conversation (voice_mode=live)"),
+    ("voice_guide",     "Webbee Live Voice · live voice conversation (voice_mode=live)"),
     ("conversational",  "Conversational · chitchat fall-through"),
     ("step_reclassify", "Step Reclassify · binds args before write steps"),
     ("tool_picker",     "Tool Picker · chain disambiguation"),
