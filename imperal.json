@@ -28760,5 +28760,165 @@
       "stale_while_revalidate": true,
       "cache_ttl": 60
     }
+  ],
+  "views": [
+    {
+      "schema_version": 1,
+      "view_id": "admin_sidebar",
+      "title": "Administration",
+      "subtitle": "Platform stats and health",
+      "slot": "left",
+      "icon": "Shield",
+      "layout": "list",
+      "source": {
+        "kind": "signal",
+        "signal_key": "admin.stats",
+        "filters": {}
+      },
+      "columns": [
+        {
+          "key": "metric",
+          "label": "Metric",
+          "kind": "text",
+          "sortable": false,
+          "align": "left"
+        },
+        {
+          "key": "value",
+          "label": "Value",
+          "kind": "badge",
+          "sortable": false,
+          "align": "right"
+        }
+      ],
+      "fields": [],
+      "actions": [
+        {
+          "id": "refresh_stats",
+          "label": "Refresh",
+          "command": "skeleton_refresh_admin_stats",
+          "params": {},
+          "variant": "secondary",
+          "icon": "RefreshCw",
+          "destructive": false,
+          "scope": "global"
+        }
+      ],
+      "blocks": [],
+      "refresh": "on_signal",
+      "refresh_signals": [
+        "admin.stats"
+      ],
+      "center_overlay": false,
+      "priority": "critical",
+      "skeleton": {
+        "variant": "list",
+        "rows": 5
+      }
+    },
+    {
+      "schema_version": 1,
+      "view_id": "admin_dashboard",
+      "title": "Admin Dashboard",
+      "subtitle": "Users, quotas, models, and platform health",
+      "slot": "center",
+      "icon": "LayoutDashboard",
+      "layout": "dashboard",
+      "columns": [],
+      "fields": [],
+      "actions": [],
+      "blocks": [
+        {
+          "id": "users_table",
+          "kind": "table",
+          "title": "Platform Users",
+          "source": {
+            "kind": "command",
+            "command": "list_users",
+            "filters": {},
+            "limit": 50
+          },
+          "columns": [
+            {
+              "key": "imperal_id",
+              "label": "User ID",
+              "kind": "code",
+              "sortable": false,
+              "align": "left"
+            },
+            {
+              "key": "email",
+              "label": "Email",
+              "kind": "text",
+              "sortable": true,
+              "align": "left"
+            },
+            {
+              "key": "role",
+              "label": "Role",
+              "kind": "badge",
+              "sortable": false,
+              "align": "left"
+            },
+            {
+              "key": "status",
+              "label": "Status",
+              "kind": "badge",
+              "sortable": false,
+              "align": "left"
+            }
+          ],
+          "fields": [],
+          "actions": [
+            {
+              "id": "create_user",
+              "label": "Create User",
+              "command": "create_user",
+              "params": {},
+              "variant": "primary",
+              "icon": "UserPlus",
+              "destructive": false,
+              "scope": "global"
+            },
+            {
+              "id": "update_user",
+              "label": "Edit",
+              "command": "update_user",
+              "params": {},
+              "variant": "secondary",
+              "destructive": false,
+              "scope": "row"
+            },
+            {
+              "id": "deactivate_user",
+              "label": "Deactivate",
+              "command": "deactivate_user",
+              "params": {},
+              "variant": "danger",
+              "confirm": "Deactivate this user?",
+              "destructive": true,
+              "scope": "row"
+            }
+          ],
+          "priority": "critical",
+          "skeleton": {
+            "variant": "table",
+            "rows": 6,
+            "columns": 4
+          }
+        }
+      ],
+      "refresh": "on_signal",
+      "refresh_signals": [
+        "admin.stats"
+      ],
+      "center_overlay": false,
+      "priority": "normal",
+      "skeleton": {
+        "variant": "table",
+        "rows": 6,
+        "columns": 4
+      }
+    }
   ]
 }

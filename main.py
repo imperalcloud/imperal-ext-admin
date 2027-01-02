@@ -12,7 +12,7 @@ sys.path.insert(0, _dir)
 # match keeps the clearing list automatically in sync with new modules.
 for _m in [k for k in list(sys.modules) if k == "app" or k.startswith(("handlers_", "panels_", "models_", "skeleton"))]:
     del sys.modules[_m]
-for _m in ("handlers", "panels", "skeleton"):
+for _m in ("handlers", "panels", "view_specs", "skeleton"):
     sys.modules.pop(_m, None)
 
 from app import ext, chat  # noqa: F401
@@ -50,3 +50,6 @@ import handlers_model_governance  # noqa: F401  # WHICH model runs per purpose +
 import handlers_proof_policy   # noqa: F401  # Checks & safety: the answer check level, the call check, timings
 import skeleton                # noqa: F401
 import panels                  # noqa: F401
+
+from view_specs import register_view_specs  # noqa: E402
+register_view_specs(ext)
